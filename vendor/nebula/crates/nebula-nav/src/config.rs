@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 /// Configuration for navigation mesh baking.
 ///
 /// The algorithm follows the Recast voxelisation + region-growing pipeline
-/// (the same approach used by Recast Navigation and Unreal Engine's NavMesh
+/// (the same approach used by Recast Navigation and common game-engine navigation-mesh systems
 /// system) implemented here in pure Rust with rayon parallelism.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NavConfig {

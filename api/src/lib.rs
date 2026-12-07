@@ -1,7 +1,7 @@
 //! Baked lighting's public contract (`pulsar.bake`, Plugin_Bake).
 //!
 //! Baking reads meshes, lights and materials and writes lightmaps, probes and
-//! visibility; it is one concept with one owner, the bake plugin (Unreal's
+//! visibility; it is one concept with one owner, the bake plugin (another engine's
 //! Lightmass and Unity's Progressive Lightmapper are separate systems for the
 //! same reason). Other kinds meet it here:
 //!

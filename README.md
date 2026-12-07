@@ -31,7 +31,7 @@ phases and api crates.
   lightmap region (it still occludes and reflects light in the bake); a
   scene with none bakes no lightmap. Tiled texture UVs are never used.
 - **Lightmaps hold indirect light only.** Lights stay dynamic: direct light
-  and shadows are the lights' own at runtime (Unreal's stationary lights),
+  and shadows are the lights' own at runtime (another engine's stationary lights),
   so a moved light stays right and nothing is counted twice.
 - The feature requests the G-buffer's surface payload
   (`helio_frame_api::gbuffer::request_payload`, `LIGHTMAP_UV`); the meshes'

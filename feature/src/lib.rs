@@ -10,7 +10,7 @@
 //! | PVS | A cell-to-cell visibility bitfield | The meshes' culling (`helio_bake_api::BAKED_PVS`) |
 //!
 //! Lights stay dynamic: the lightmap holds indirect light only (stationary
-//! lights in Unreal's terms), so a moved light's direct light and shadows
+//! lights in another engine's terms), so a moved light's direct light and shadows
 //! stay right and nothing is counted twice.
 //!
 //! ## Usage
