@@ -9,7 +9,7 @@ description = "Typed wgpu helpers: buffers, textures, compute pipelines, GPU→C
 
 [dependencies]
 nebula-core  = { path = "../nebula-core" }
-wgpu         = { version = "30.0.0", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
+wgpu         = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
 bytemuck     = { version = "1", features = ["derive"] }
 glam         = { version = "0.33", features = ["bytemuck", "serde"] }
 thiserror    = "1"
@@ -19,4 +19,4 @@ log          = "0.4"
 nebula-core = { path = "../nebula-core" }
 pollster    = "0.3"
 bytemuck    = { version = "1", features = ["derive"] }
-wgpu        = { version = "30.0.0", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
+wgpu        = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
