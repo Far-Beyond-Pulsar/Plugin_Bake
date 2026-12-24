@@ -72,6 +72,7 @@ impl BakeContext {
                 memory_hints: wgpu::MemoryHints::Performance,
                 experimental_features: Default::default(),
                 trace: wgpu::Trace::Off,
+                default_queue: wgpu::QueueDescriptor::default(),
             })
             .await
             .map_err(|e: wgpu::RequestDeviceError| NebulaError::Gpu(e.to_string()))?;

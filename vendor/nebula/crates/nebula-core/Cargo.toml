@@ -8,7 +8,7 @@ repository  = "https://github.com/Far-Beyond-Pulsar/Nebula"
 description = "Core traits, types, and GPU bake context for the Nebula baking framework"
 
 [dependencies]
-wgpu         = { version = "30.0.0", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
+wgpu         = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
 glam         = { version = "0.33", features = ["bytemuck", "serde"] }
 bytemuck     = { version = "1", features = ["derive"] }
 serde        = { version = "1", features = ["derive"] }

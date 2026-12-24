@@ -11,7 +11,7 @@ description = "Reflection & irradiance probe baking: cubemap capture, specular p
 nebula-core      = { path = "../nebula-core" }
 nebula-gpu       = { path = "../nebula-gpu" }
 nebula-serialize = { path = "../nebula-serialize" }
-wgpu             = { version = "30.0.0", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
+wgpu             = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
 glam             = { version = "0.33", features = ["bytemuck", "serde"] }
 bytemuck         = { version = "1", features = ["derive"] }
 serde            = { version = "1", features = ["derive"] }

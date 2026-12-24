@@ -284,6 +284,7 @@ fn trace_cubemap(
             format: wgpu::TextureFormat::Rgba32Float,
             usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let face_view = face_tex.create_view(&Default::default());
 
