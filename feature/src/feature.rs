@@ -12,12 +12,12 @@
 
 use std::sync::Arc;
 
-use helio_feature_api::{Feature, FeatureRegistrar, NodeBuild, NodeDescriptor, ParamDesc};
+use helio_feature_api::{pass_node, Feature, FeatureRegistrar, NodeBuild, NodeDescriptor};
 use helio_frame_api::lighting::{inputs_order, InputsOrder};
 use helio_frame_api::{FrameNode, Slot};
 
 use crate::data::BakedData;
-use crate::{BakeInjectPass, BakedIrradiancePass};
+use crate::{BakeInjectPass, BakedIrradiancePass, InjectPorts, IrradiancePorts};
 
 /// The bake a renderer renders with: a feature setting
 /// (`Renderer::set_feature`), so installing one rebuilds the graph with the
@@ -54,15 +54,7 @@ fn node(
     description: &str,
     build: impl Fn(&mut NodeBuild<'_, '_>) -> Result<(), String> + Send + Sync + 'static,
 ) -> NodeDescriptor {
-    NodeDescriptor::new(
-        &format!("helio.pass.{name}"),
-        title,
-        CATEGORY,
-        description,
-        build,
-    )
-    .with_param(ParamDesc::boolean("enabled", "Enabled", true))
-    .with_generated_pins()
+    pass_node(name, title, CATEGORY, description, build)
 }
 
 impl Feature for BakeFeature {
@@ -92,6 +84,7 @@ impl Feature for BakeFeature {
                     Ok(())
                 },
             )
+            .with_ports::<InjectPorts>()
             .once_per_frame()
             .in_slot(Slot::Prepare, -10),
         );
@@ -112,6 +105,7 @@ impl Feature for BakeFeature {
                     Ok(())
                 },
             )
+            .with_ports::<IrradiancePorts>()
             .in_slot(Slot::LightingInputs, 5),
         );
     }

@@ -37,8 +37,8 @@ pub use cache::BakeStore;
 pub use config::{BakeConfig, ProbeSpec};
 pub use data::BakedData;
 pub use feature::{BakeFeature, BakedLighting};
-pub use inject::BakeInjectPass;
-pub use irradiance::BakedIrradiancePass;
+pub use inject::{BakeInjectPass, InjectPorts};
+pub use irradiance::{BakedIrradiancePass, IrradiancePorts};
 
 // Re-export the Nebula scene types users need to build a bake's scene.
 pub use nebula::core::scene::{

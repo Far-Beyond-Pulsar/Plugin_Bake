@@ -269,9 +269,7 @@ fn a_baked_room_reaches_the_frame_as_payload_and_indirect_diffuse() {
     // Without a bake: no payload, no indirect diffuse.
     let before_payload = frame(&device, &queue, &mut renderer, &mut scene, PAYLOAD_VIEW);
     let before_weight = frame(&device, &queue, &mut renderer, &mut scene, WEIGHT_VIEW);
-    assert!(renderer
-        .find_pass::<helio_bake::BakedIrradiancePass>()
-        .is_none());
+    assert!(!renderer.graph_members().contains(&"BakedIrradiance"));
     assert_eq!(payload_pixels(&before_payload), 0, "payload without a bake");
     assert_eq!(
         full_weight_pixels(&before_weight),
@@ -298,9 +296,7 @@ fn a_baked_room_reaches_the_frame_as_payload_and_indirect_diffuse() {
     let payload = frame(&device, &queue, &mut renderer, &mut scene, PAYLOAD_VIEW);
     let weight = frame(&device, &queue, &mut renderer, &mut scene, WEIGHT_VIEW);
     assert!(
-        renderer
-            .find_pass::<helio_bake::BakedIrradiancePass>()
-            .is_some(),
+        renderer.graph_members().contains(&"BakedIrradiance"),
         "the bake's irradiance node is not in the rebuilt graph"
     );
     let sample = |pixels: &[[u8; 4]]| pixels.iter().step_by(509).copied().collect::<Vec<_>>();

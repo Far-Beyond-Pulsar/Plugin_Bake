@@ -1,4 +1,6 @@
-use helio_bake_api::{BakedPvsData, BakedPvsRef, LightmapRegion};
+use std::sync::Arc;
+
+use helio_bake_api::{BakedPvsData, LightmapRegion};
 
 use crate::cache::{CachedAtlasRegion, CachedLightmap, CachedProbes, CachedPvs};
 
@@ -8,7 +10,7 @@ use crate::cache::{CachedAtlasRegion, CachedLightmap, CachedProbes, CachedPvs};
 pub struct BakedData {
     pub(crate) lightmap: Option<Lightmap>,
     pub(crate) reflection: Option<Reflection>,
-    pub(crate) pvs: Option<BakedPvsData>,
+    pub(crate) pvs: Option<Arc<BakedPvsData>>,
 }
 
 /// The lightmap atlas: indirect irradiance (not divided by pi) per texel,
@@ -61,16 +63,8 @@ pub(crate) fn object_regions(
 
 impl BakedData {
     /// The baked PVS, as `helio_bake_api::BAKED_PVS` publishes it.
-    pub fn pvs(&self) -> Option<BakedPvsRef<'_>> {
-        self.pvs.as_ref().map(|p| BakedPvsRef {
-            world_min: p.world_min,
-            world_max: p.world_max,
-            grid_dims: p.grid_dims,
-            cell_size: p.cell_size,
-            cell_count: p.cell_count,
-            words_per_cell: p.words_per_cell,
-            bits: &p.bits,
-        })
+    pub fn pvs(&self) -> Option<&Arc<BakedPvsData>> {
+        self.pvs.as_ref()
     }
 
     /// Whether the bake holds a lightmap (the graph then requests
@@ -314,7 +308,7 @@ impl BakedData {
             pvs.cell_count,
             pvs.cell_size
         );
-        self.pvs = Some(BakedPvsData {
+        self.pvs = Some(Arc::new(BakedPvsData {
             world_min: pvs.world_min,
             world_max: pvs.world_max,
             grid_dims: pvs.grid_dims,
@@ -322,7 +316,7 @@ impl BakedData {
             cell_count: pvs.cell_count,
             words_per_cell: pvs.words_per_cell,
             bits: pvs.bits,
-        });
+        }));
         self
     }
 }

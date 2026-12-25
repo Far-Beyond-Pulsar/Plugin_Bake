@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use helio_core::graph::ResourceBuilder;
-use helio_core::{PassContext, RenderPass, ResourceKey, Result as HelioResult};
+use helio_core::graph::ports::{Access, Buffer, Io, Port, PortDecl, Ports, Texture};
+use helio_core::{PassContext, PassIo, PortReads, RenderPass, Result as HelioResult};
 use helio_frame_api::{gbuffer, lighting::INDIRECT_DIFFUSE};
 
 use crate::data::BakedData;
@@ -15,7 +15,31 @@ use crate::data::BakedData;
 /// this frame in place, and publishes its own only where none did. A
 /// lightmapped surface's indirect light is the bake's (static, noise-free);
 /// every other surface keeps the probes'.
+/// The irradiance pass's ports.
+#[derive(Clone, Copy)]
+pub struct IrradiancePorts {
+    surface: Port<Texture>,
+    indirect: Port<Buffer>,
+}
+
+impl Ports for IrradiancePorts {
+    fn declare(io: &mut Io) -> Self {
+        Self {
+            surface: io.read("surface", gbuffer::SURFACE),
+            // Refines the GI probes' resolve (or another earlier publisher)
+            // where it ran.
+            indirect: io.modify(
+                "indirect_diffuse",
+                INDIRECT_DIFFUSE,
+                Access::StorageReadWrite,
+            ),
+        }
+    }
+}
+
 pub struct BakedIrradiancePass {
+    decls: Vec<PortDecl>,
+    io: IrradiancePorts,
     data: Arc<BakedData>,
     layout: wgpu::BindGroupLayout,
     /// `[publish, refine]`: the `REFINE` override's two values.
@@ -90,7 +114,10 @@ impl BakedIrradiancePass {
                 },
             )
         };
+        let (decls, io) = IrradiancePorts::declared(Vec::new());
         Self {
+            decls,
+            io,
             data,
             layout,
             pipelines: [pipeline(false), pipeline(true)],
@@ -102,27 +129,12 @@ impl BakedIrradiancePass {
 }
 
 impl RenderPass for BakedIrradiancePass {
+    fn ports(&self) -> &[PortDecl] {
+        &self.decls
+    }
+
     fn name(&self) -> &'static str {
         "BakedIrradiance"
-    }
-
-    fn writes(&self) -> &'static [&'static str] {
-        &[INDIRECT_DIFFUSE]
-    }
-
-    fn declare_resources(&self, builder: &mut ResourceBuilder) {
-        builder.read(gbuffer::SURFACE);
-        // The GI probes' resolve (or another earlier publisher), when it ran.
-        builder.read_optional(INDIRECT_DIFFUSE);
-    }
-
-    fn render_pass_descriptor<'a>(
-        &'a self,
-        _target: &'a wgpu::TextureView,
-        _depth: &'a wgpu::TextureView,
-        _resources: &'a helio_core::ResourceRegistry<'a>,
-    ) -> Option<wgpu::RenderPassDescriptor<'a>> {
-        None
     }
 
     fn execute(&mut self, ctx: &mut PassContext) -> HelioResult<()> {
@@ -130,13 +142,11 @@ impl RenderPass for BakedIrradiancePass {
         let Some(lightmap) = &self.data.lightmap else {
             return Ok(());
         };
-        let Some(surface) = ctx
-            .registry
-            .texture_view(ResourceKey::new(gbuffer::SURFACE))
-        else {
-            return Err(helio_core::Error::ResourceNotFound(gbuffer::SURFACE.into()));
-        };
-        let earlier = ctx.registry.buffer_binding(INDIRECT_DIFFUSE);
+        let surface = ctx.ports.view(self.io.surface);
+        let earlier = ctx
+            .ports
+            .written(self.io.indirect)
+            .then(|| ctx.ports.buffer(self.io.indirect));
         let size = [ctx.width.max(1), ctx.height.max(1)];
         if earlier.is_none() {
             if self.own.as_ref().is_none_or(|(_, s)| *s != size) {
@@ -152,7 +162,7 @@ impl RenderPass for BakedIrradiancePass {
             }
             self.publish_own = true;
         }
-        let target = match (earlier, &self.own) {
+        let target = match (earlier.as_ref(), &self.own) {
             (Some(buffer), _) => buffer,
             (None, Some((own, _))) => own,
             (None, None) => unreachable!("allocated above"),
@@ -166,7 +176,7 @@ impl RenderPass for BakedIrradiancePass {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(surface),
+                        resource: wgpu::BindingResource::TextureView(&surface),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -195,9 +205,9 @@ impl RenderPass for BakedIrradiancePass {
         Ok(())
     }
 
-    fn publish<'a>(&self, frame: &mut helio_core::ResourceRegistry<'a>) {
+    fn publish(&self, ports: &mut PassIo<'_>) {
         if let (true, Some((own, _))) = (self.publish_own, &self.own) {
-            frame.write_buffer_binding(INDIRECT_DIFFUSE, own, "BakedIrradiance");
+            ports.publish_buffer(self.io.indirect, own);
         }
     }
 }
