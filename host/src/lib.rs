@@ -124,6 +124,30 @@ pub fn mesh_upload_to_bake(
     }
 }
 
+/// The bake materials [`bake_scene_from_world`] gives a mesh, by index: what
+/// blocks light and sight for good, and what does not.
+const BLOCKS: u32 = 0;
+const LETS_THROUGH: u32 = 1;
+
+fn bake_materials() -> Vec<helio_bake::BakeMaterialDesc> {
+    vec![
+        helio_bake::BakeMaterialDesc::default(),
+        helio_bake::BakeMaterialDesc {
+            casts_shadows: false,
+            ..Default::default()
+        },
+    ]
+}
+
+/// Whether an object hides what is behind it wherever the camera is and for as
+/// long as the bake is used: not one that moves, is blended or is cut out.
+fn blocks_sight(object_flags: u32, material_flags: u32) -> bool {
+    const SEEN_THROUGH: u32 = helio_mats::FLAG_ALPHA_BLEND
+        | helio_mats::FLAG_ALPHA_TEST
+        | helio_mats::FLAG_TRANSPARENT_ONLY;
+    object_flags & helio_mesh_api::INSTANCE_FLAG_MOVABLE == 0 && material_flags & SEEN_THROUGH == 0
+}
+
 /// Project a SceneDB world into the [`helio_bake::SceneGeometry`] a bake reads
 /// (Helio#256): every drawn object (`StaticObjectRow` and the
 /// `MeshComponent` it references, in world space, keyed by its object row)
@@ -136,13 +160,19 @@ pub fn bake_scene_from_world(world: &pulsar_scenedb::World) -> helio_bake::Scene
     use helio_bake::{LightSource, LightSourceKind};
     use helio_light_api::host_rows::LightComponent;
     use helio_light_api::{GpuLight, LightType};
+    use helio_mats::host_rows::MaterialComponent;
     use helio_mesh_api::MeshUpload;
 
     let meshes: std::collections::HashMap<u32, (u32, &MeshComponent)> = world
         .query::<&MeshComponent>()
         .map(|(entity, mesh)| (entity.index(), (entity.generation(), mesh)))
         .collect();
+    let materials: std::collections::HashMap<u32, u32> = world
+        .query::<&MaterialComponent>()
+        .map(|(entity, material)| (entity.index(), material.flags))
+        .collect();
     let mut scene = helio_bake::SceneGeometry::new();
+    scene.materials = bake_materials();
     for (entity, object) in world.query::<&StaticObjectComponent>() {
         let Some(&(generation, mesh)) = meshes.get(&object.mesh_slot) else {
             continue;
@@ -156,11 +186,16 @@ pub fn bake_scene_from_world(world: &pulsar_scenedb::World) -> helio_bake::Scene
             indices: mesh.indices.clone(),
         };
         let transform = glam::Mat4::from_cols_array_2d(&object.transform);
-        scene.add_mesh(mesh_upload_to_bake(
-            &upload,
-            transform,
-            Some(entity.index()),
-        ));
+        let mut baked = mesh_upload_to_bake(&upload, transform, Some(entity.index()));
+        let material_flags = materials.get(&object.material_slot).copied().unwrap_or(0);
+        baked
+            .material_ids
+            .fill(if blocks_sight(object.flags, material_flags) {
+                BLOCKS
+            } else {
+                LETS_THROUGH
+            });
+        scene.add_mesh(baked);
     }
     for (_, light) in world.query::<&LightComponent>() {
         let light = GpuLight::from(helio_light_api::LightRow::from(*light));
@@ -217,6 +252,19 @@ mod bake_scene_tests {
         PackedVertex {
             position,
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn what_moves_or_is_seen_through_blocks_no_sight() {
+        assert!(blocks_sight(0, helio_mats::FLAG_DOUBLE_SIDED));
+        assert!(!blocks_sight(helio_mesh_api::INSTANCE_FLAG_MOVABLE, 0));
+        for seen_through in [
+            helio_mats::FLAG_ALPHA_BLEND,
+            helio_mats::FLAG_ALPHA_TEST,
+            helio_mats::FLAG_TRANSPARENT_ONLY,
+        ] {
+            assert!(!blocks_sight(0, seen_through));
         }
     }
 

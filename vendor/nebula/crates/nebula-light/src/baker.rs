@@ -282,7 +282,7 @@ fn upload_lights(scene: &SceneGeometry, ctx: &BakeContext) -> Result<wgpu::Buffe
         .collect();
 
     let data: &[u8] = if gpu_lights.is_empty() {
-        &[0u8; 48] // at least one element so the buffer is valid
+        &[0u8; size_of::<GpuLight>()] // a storage binding is never empty
     } else {
         bytemuck::cast_slice(&gpu_lights)
     };

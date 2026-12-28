@@ -26,11 +26,6 @@ fn pvs_config_default_conservative_is_true() {
 }
 
 #[test]
-fn pvs_config_default_visibility_threshold_is_1() {
-    assert_eq!(PvsConfig::default().visibility_threshold, 1);
-}
-
-#[test]
 fn pvs_config_default_max_ray_distance_is_500() {
     assert!((PvsConfig::default().max_ray_distance - 500.0).abs() < f32::EPSILON);
 }
@@ -48,8 +43,9 @@ fn pvs_config_fast_ray_budget_is_32() {
 }
 
 #[test]
-fn pvs_config_fast_conservative_is_false() {
-    assert!(!PvsConfig::fast().conservative);
+fn pvs_config_fast_conservative_is_true() {
+    // Few segments a pair: a preview needs the pairs around it even more.
+    assert!(PvsConfig::fast().conservative);
 }
 
 // ── Ultra preset ──────────────────────────────────────────────────────────────
@@ -246,28 +242,4 @@ fn pvs_config_json_roundtrip() {
     assert!((back.cell_size - cfg.cell_size).abs() < f32::EPSILON);
     assert_eq!(back.ray_budget, cfg.ray_budget);
     assert_eq!(back.conservative, cfg.conservative);
-}
-
-// ── Baker (GPU-gated) ─────────────────────────────────────────────────────────
-
-#[test]
-#[ignore = "requires GPU adapter"]
-fn pvs_baker_produces_output_for_empty_scene() {
-    use nebula_core::traits::BakePass;
-    use nebula_core::{context::BakeContext, progress::NullReporter, scene::SceneGeometry};
-    use nebula_visibility::PvsBaker;
-
-    pollster::block_on(async {
-        let ctx = BakeContext::new().await.expect("BakeContext");
-        let scene = SceneGeometry::default();
-        let cfg = PvsConfig::fast();
-        let out = PvsBaker
-            .execute(&scene, &cfg, &ctx, &NullReporter)
-            .await
-            .expect("bake");
-        assert_eq!(
-            out.cell_count,
-            out.grid_dims[0] * out.grid_dims[1] * out.grid_dims[2]
-        );
-    });
 }

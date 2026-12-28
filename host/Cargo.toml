@@ -14,6 +14,7 @@ helio = { workspace = true }
 helio-bake = { workspace = true }
 helio-feature-api = { workspace = true }
 helio-light-api = { workspace = true, features = ["host-rows"] }
+helio-mats = { workspace = true, features = ["host-rows"] }
 helio-mesh-api = { workspace = true, features = ["host-rows"] }
 log = { workspace = true }
 pulsar_scenedb = { workspace = true }
@@ -23,7 +24,6 @@ uuid = { version = "1" }
 bytemuck = { workspace = true }
 helio-components = { workspace = true }
 helio-core = { workspace = true }
-helio-mats = { workspace = true, features = ["host-rows"] }
 helio-mesh-host = { workspace = true }
 helio-presets = { workspace = true }
 pollster = "0.4"
