@@ -5,8 +5,9 @@ use crate::bake::BakeError;
 /// Magic header written at the start of every cache file.
 const CACHE_MAGIC: &[u8; 8] = b"HLBKCACH";
 /// Bump when the serialized layout or what a pass bakes changes, so stale
-/// files are rejected (4: indirect-only lightmaps, regions by object row).
-const CACHE_VERSION: u32 = 4;
+/// files are rejected (4: indirect-only lightmaps, regions by object row;
+/// 5: visibility that hides only what was looked at and found blocked).
+const CACHE_VERSION: u32 = 5;
 
 // ── On-disk representations ────────────────────────────────────────────────────
 

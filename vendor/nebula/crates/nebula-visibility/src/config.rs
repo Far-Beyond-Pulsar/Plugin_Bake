@@ -11,24 +11,23 @@ pub struct PvsConfig {
     /// typical game levels.
     pub cell_size: f32,
 
-    /// Number of random rays cast from each vis-cell centre per frame.
+    /// Segments tried between two cells before they count as hidden from each
+    /// other.
     ///
-    /// Higher values reduce false negatives (missing visibility) but increase
-    /// cost O(n_cells × ray_budget).
+    /// Two cells that see each other cost one or two; two that do not cost all
+    /// of them. More find narrower gaps.
     pub ray_budget: u32,
 
     /// Whether to apply conservative dilation after initial ray casting.
     ///
     /// Conservative dilation inflates the visible set by one cell in each
-    /// axis, trading a slightly larger PVS for zero false-negative risk
-    /// (no geometry is incorrectly culled).
+    /// axis, at both ends of a pair: two cells stay hidden from each other only
+    /// when all the pairs around them were found hidden too. Without it, a gap
+    /// that the segments of one pair missed can hide what is behind it.
     pub conservative: bool,
 
-    /// Minimum number of rays that must hit a cell for it to be considered
-    /// visible from the source cell.
-    pub visibility_threshold: u32,
-
-    /// Maximum ray distance in world units.
+    /// Cells farther apart than this (world units) are not looked at, and
+    /// count as visible.
     pub max_ray_distance: f32,
 }
 
@@ -38,7 +37,6 @@ impl Default for PvsConfig {
             cell_size: 3.0,
             ray_budget: 256,
             conservative: true,
-            visibility_threshold: 1,
             max_ray_distance: 500.0,
         }
     }
@@ -50,7 +48,7 @@ impl PvsConfig {
         Self {
             cell_size: 8.0,
             ray_budget: 32,
-            conservative: false,
+            conservative: true,
             ..Default::default()
         }
     }

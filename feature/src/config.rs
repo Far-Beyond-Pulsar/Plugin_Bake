@@ -37,11 +37,9 @@ pub struct BakeConfig {
     /// Set to `None` to skip (runtime IBL from sky LUT only).
     pub probes: Option<ProbeSpec>,
 
-    /// Bake potentially-visible sets (PVS) for CPU-side visibility culling.
-    ///
-    /// Provides a fast `is_visible(from_cell, to_cell)` query at runtime,
-    /// which can gate draw calls before they reach GPU culling.
-    /// Set to `None` to skip.
+    /// Bake the potentially visible set (PVS): which cells of a grid over the
+    /// scene see each other. The meshes' occlusion culling skips what the
+    /// camera's cell cannot see. Set to `None` to skip.
     pub pvs: Option<nebula::visibility::PvsConfig>,
 }
 
