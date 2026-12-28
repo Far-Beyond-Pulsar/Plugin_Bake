@@ -105,7 +105,7 @@ pub fn spawn_box(world: &mut pulsar_scenedb::World, centre: Vec3, half: Vec3) {
 }
 
 pub fn gpu() -> Option<(Arc<wgpu::Device>, Arc<wgpu::Queue>)> {
-    let instance = wgpu::Instance::new(helio_core::wgpu_instance_descriptor());
+    let instance = wgpu::Instance::new(helio_core::wgpu_instance_descriptor().with_env());
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         ..Default::default()

@@ -12,7 +12,8 @@ use nebula_visibility::{PvsBaker, PvsConfig, PvsOutput};
 use std::sync::Arc;
 
 fn context() -> Option<BakeContext> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle().with_env());
     let adapter = pollster::block_on(instance.request_adapter(&Default::default())).ok()?;
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).ok()?;
     let limits = device.limits();
