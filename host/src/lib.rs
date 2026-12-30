@@ -235,7 +235,7 @@ impl helio_bake::BakeStore for DiskStore {
     fn write(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
         engine_fs::virtual_fs::create_dir_all(&self.0)
             .and_then(|()| {
-                engine_fs::virtual_fs::write_file(&self.0.join(format!("{name}.bin")), bytes)
+                engine_fs::virtual_fs::save_file(&self.0.join(format!("{name}.bin")), bytes)
             })
             .map_err(std::io::Error::other)
     }
