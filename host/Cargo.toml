@@ -3,10 +3,11 @@ name = "helio-bake-host"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Baking for standalone Helio hosts (pulsar.bake): a bake's scene from SceneDB rows, the bake installed on a renderer, and its feature for a host's preset"
+description = "Baking for standalone Helio hosts (pulsar.bake): a bake's scene from SceneDB rows, the bake traced and installed on a renderer, and its feature for a host's preset"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
+bytemuck = { workspace = true }
 # The disk store goes through the engine's file system.
 engine_fs = { workspace = true }
 glam = { workspace = true }
@@ -16,15 +17,21 @@ helio-feature-api = { workspace = true }
 helio-light-api = { workspace = true, features = ["host-rows"] }
 helio-mats = { workspace = true, features = ["host-rows"] }
 helio-mesh-api = { workspace = true, features = ["host-rows"] }
+# The meshes as the path tracer meets them.
+helio-mesh-host = { workspace = true }
+helio-pass-reference = { workspace = true }
 log = { workspace = true }
 pulsar_scenedb = { workspace = true }
+twox-hash = { workspace = true, features = ["xxhash3_64"] }
 uuid = { version = "1" }
+wgpu = { workspace = true }
 
 [dev-dependencies]
-bytemuck = { workspace = true }
+half = { version = "2", features = ["bytemuck"] }
 helio-components = { workspace = true }
 helio-core = { workspace = true }
-helio-mesh-host = { workspace = true }
+helio-frame-api = { workspace = true }
+helio-light-host = { workspace = true }
+helio-pass-deferred-light = { workspace = true }
 helio-presets = { workspace = true }
 pollster = "1.0"
-wgpu = { workspace = true }

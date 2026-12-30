@@ -1,8 +1,8 @@
 [package]
 name = "helio-bake"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Baked lighting for Helio (pulsar.bake): Nebula bakes (indirect lightmaps, reflection probes, PVS) cached by their inputs, and the feature that renders them through the frame's contracts"
+description = "Baked lighting for Helio (pulsar.bake): lightmaps and reflection captures traced by the renderer's own path tracer, visibility baked by Nebula, and the feature that renders them through the frame's contracts"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
@@ -10,27 +10,27 @@ helio-bake-api = { workspace = true }
 helio-core = { workspace = true }
 helio-feature-api = { workspace = true }
 helio-frame-api = { workspace = true }
-uuid = { version = "1" }
-# Nebula baker: the GPU bake passes live here.
-nebula = { path = "../vendor/nebula/crates/nebula", default-features = false, features = ["light", "probe", "visibility"] }
+# Traces the light.
+helio-pass-reference = { workspace = true }
+# Bakes the visibility.
+nebula = { path = "../vendor/nebula/crates/nebula", default-features = false, features = ["visibility"] }
 
 # GPU
 wgpu.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
-half = { version = "2", features = ["bytemuck"] }
 glam = { workspace = true }
-
-# Async runtime (blocking wrapper around Nebula's async bake API)
+# Waits for Nebula's async bake.
 pollster = "1.0"
 
-# On-disk cache, keyed by a hash of its inputs.
+# The atlas's regions and the captures' cubes, a core each.
+rayon = { workspace = true }
+
+# A bake's bytes.
 serde = { workspace = true, features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
-twox-hash = { workspace = true, features = ["xxhash3_64"] }
+lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode"] }
 
-# Utilities
 log = { workspace = true }
-thiserror = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Nebula enables UUID v4 generation, which uses getrandom 0.2. Select its

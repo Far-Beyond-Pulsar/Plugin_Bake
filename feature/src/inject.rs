@@ -62,7 +62,7 @@ impl RenderPass for BakeInjectPass {
 
     fn publish(&self, ports: &mut PassIo<'_>) {
         if let Some(lightmap) = &self.data.lightmap {
-            ports.publish_buffer(self.io.regions, &lightmap.regions);
+            ports.publish_buffer(self.io.regions, &lightmap.regions.lock().unwrap());
         }
         if let Some(reflection) = &self.data.reflection {
             ports.publish_view(self.io.cubes, &reflection.view);

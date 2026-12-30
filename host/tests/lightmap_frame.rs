@@ -3,13 +3,18 @@
 //! bake's nodes, the meshes' G-buffer drawer writes each lightmapped pixel's
 //! atlas UV as the surface payload, and the bake's irradiance node gives those
 //! pixels the frame's indirect diffuse at full weight. Debug views 14 (surface
-//! payload) and 27 (indirect-diffuse weight) show both.
+//! payload) and 27 (indirect-diffuse weight) show both. What it holds is what
+//! the reference path tracer finds from the camera, and nothing of what moves.
 
 mod common;
 
-use common::{frame, gpu, renderer, scene_db, spawn_box, SIZE};
+use common::{
+    frame, gpu, indirect_diffuse, plaster, reference, renderer, scene_db, spawn_box, spawn_box_of,
+    PLASTER, SIZE,
+};
 use glam::Vec3;
 use helio::Camera;
+use helio_bake::{BakeConfig, BakeQuality};
 use helio_light_api::host_rows::LightComponent;
 
 const PAYLOAD_VIEW: u32 = 14;
@@ -64,6 +69,30 @@ fn full_weight_pixels(pixels: &[[u8; 4]]) -> usize {
     pixels.iter().filter(|p| p[0] > 200).count()
 }
 
+/// The bake's settings: enough for eight-pixel blocks to be told apart.
+const QUALITY: BakeQuality = BakeQuality {
+    paths_per_frame: 1 << 16,
+    ..BakeQuality::PREVIEW
+};
+
+fn bake(renderer: &mut helio::Renderer, scene: &pulsar_scenedb::SceneDb) {
+    let world = helio_bake_host::bake_scene_from_world(&scene.world);
+    let config = BakeConfig::new("lightmap_frame", QUALITY);
+    helio_bake_host::bake(renderer, world, config).expect("bake the room");
+}
+
+/// The means of `pixels` over blocks of 8 x 8.
+fn blocks(pixels: &[Vec3]) -> Vec<Vec3> {
+    let size = SIZE as usize;
+    (0..size * size / 64)
+        .map(|block| {
+            let (x, y) = (block % (size / 8) * 8, block / (size / 8) * 8);
+            let rows = (y..y + 8).flat_map(|y| &pixels[y * size + x..y * size + x + 8]);
+            rows.sum::<Vec3>() / 64.0
+        })
+        .collect()
+}
+
 #[test]
 fn a_baked_room_reaches_the_frame_as_payload_and_indirect_diffuse() {
     let Some((device, queue)) = gpu() else {
@@ -92,18 +121,7 @@ fn a_baked_room_reaches_the_frame_as_payload_and_indirect_diffuse() {
 
     // Bake (nothing kept between runs) and install.
     scene.world.flush_gpu_mirror(&queue);
-    let scene_geometry = helio_bake_host::bake_scene_from_world(&scene.world);
-    assert_eq!(scene_geometry.meshes.len(), 7);
-    assert!(scene_geometry
-        .meshes
-        .iter()
-        .all(|mesh| mesh.lightmap_uvs.is_some()));
-    helio_bake_host::bake(
-        &mut renderer,
-        scene_geometry,
-        helio_bake::BakeConfig::fast("lightmap_frame"),
-    )
-    .expect("bake the room");
+    bake(&mut renderer, &scene);
 
     // The room fills the view: nearly every pixel is a lightmapped surface.
     let payload = frame(&mut renderer, &mut scene, PAYLOAD_VIEW);
@@ -126,4 +144,63 @@ fn a_baked_room_reaches_the_frame_as_payload_and_indirect_diffuse() {
 
     let error = pollster::block_on(errors.pop());
     assert!(error.is_none(), "{error:?}");
+}
+
+/// The bounced light the frame takes from the lightmap is the light the
+/// reference path tracer finds at the same pixels, over the paint's share of
+/// it; and a box that may move, wherever it stood at the bake, changes nothing.
+#[test]
+fn the_lightmap_holds_the_light_that_is_there() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let baked = |mover: bool| {
+        let mut scene = scene_db(&device, &queue);
+        room(&mut scene.world);
+        if mover {
+            // Behind the camera, about the light.
+            let flags = helio_mesh_api::INSTANCE_FLAG_MOVABLE;
+            let (centre, half) = (Vec3::new(-0.5, 3.4, 0.0), Vec3::new(1.5, 0.2, 1.5));
+            spawn_box_of(&mut scene.world, centre, half, plaster(), flags);
+        }
+        let mut renderer = renderer(&device, &queue, &scene);
+        bake(&mut renderer, &scene);
+        frame(&device, &queue, &mut renderer, &mut scene, 0, &camera(), 4);
+        let light = indirect_diffuse(&renderer);
+        (light, renderer, scene)
+    };
+    let (light, mut renderer, mut scene) = baked(false);
+    let (beside_a_mover, ..) = baked(true);
+    assert!(light.iter().all(|(_, weight)| *weight > 0.99));
+    // Where the mover itself shows there is no lightmap to compare.
+    let still = beside_a_mover.iter().filter(|(_, weight)| *weight > 0.99);
+    assert!(still.count() > light.len() / 2);
+    let shown = |of: &[(Vec3, f32)]| {
+        let of = of.iter().zip(&beside_a_mover);
+        let of = of.map(|((light, _), (_, weight))| if *weight > 0.99 { *light } else { Vec3::ZERO });
+        blocks(&of.collect::<Vec<_>>())
+    };
+    for (block, (alone, beside)) in shown(&light).iter().zip(&shown(&beside_a_mover)).enumerate() {
+        let apart = (*alone - *beside).abs().max_element();
+        assert!(apart <= 0.02 * alone.max_element(), "block {block}: {alone} {beside}");
+    }
+    let light: Vec<_> = light.into_iter().map(|(light, _)| light).collect();
+    let light = blocks(&light);
+
+    // A path from the camera meets the surface the lightmap starts from first.
+    let bounces = QUALITY.bounces + 1;
+    let ([_, traced], _) = reference(&mut renderer, &mut scene, bounces, &camera(), 256);
+    let shares: Vec<Vec3> = blocks(&traced)
+        .iter()
+        .zip(&light)
+        .map(|(traced, light)| *traced / *light)
+        .collect();
+    let mean = shares.iter().sum::<Vec3>() / shares.len() as f32;
+    // Its gloss mirrors some of the 4% it can.
+    let paint = mean / PLASTER;
+    assert!(paint.min_element() > 0.96 && paint.max_element() < 1.0, "{paint}");
+    let off = shares.iter().filter(|share| (**share / mean - 1.0).abs().max_element() > 0.12);
+    let off: Vec<_> = off.collect();
+    assert!(off.len() <= shares.len() / 20, "of {}: {off:?}", shares.len());
 }

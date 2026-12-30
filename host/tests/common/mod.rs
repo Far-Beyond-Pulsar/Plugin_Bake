@@ -1,5 +1,9 @@
 //! A host for the bake's frame tests: SceneDB with the rows a bake reads, boxes
-//! with lightmap UVs, the graph with the bake's nodes, and a frame's pixels.
+//! with lightmap UVs, the graph with the bake's nodes, a frame's pixels and the
+//! same frame path traced.
+
+// Not every test here uses every helper.
+#![allow(dead_code)]
 
 use std::sync::Arc;
 
@@ -10,6 +14,9 @@ use helio::{
 };
 use helio_light_api::host_rows::LightComponent;
 use helio_mats::host_rows::MaterialComponent;
+use helio_mats::MaterialRow;
+use helio_mesh_host::ray_tracing::SceneDbRayTracing;
+use helio_light_host::ReflectionCaptureComponent;
 use helio_mesh_host::{MeshComponent, StaticObjectComponent};
 
 pub const SIZE: u32 = 64;
@@ -29,6 +36,7 @@ pub fn scene_db(device: &Arc<wgpu::Device>, queue: &Arc<wgpu::Queue>) -> pulsar_
     MaterialComponent::register_gpu_columns_growable(&store, 64, device);
     StaticObjectComponent::register_gpu_columns_growable(&store, 64, device);
     LightComponent::register_gpu_columns_growable(&store, helio_light_api::MAX_LIGHTS, device);
+    ReflectionCaptureComponent::register_gpu_columns_growable(&store, 4, device);
     scene_db
         .world
         .attach_gpu_mirror(pulsar_scenedb::gpu::GpuMirrorHandle::new(
@@ -38,9 +46,30 @@ pub fn scene_db(device: &Arc<wgpu::Device>, queue: &Arc<wgpu::Queue>) -> pulsar_
     scene_db
 }
 
+/// What [`plaster`] reflects of the light on it.
+pub const PLASTER: f32 = 0.7;
+
+/// A grey, dull surface.
+pub fn plaster() -> MaterialRow {
+    let grey = [PLASTER, PLASTER, PLASTER, 1.0];
+    MaterialRow::new(grey, 0.8, 0.0, [0.0; 3], 0.0)
+}
+
+/// A box of [`plaster`] that never moves.
+pub fn spawn_box(world: &mut pulsar_scenedb::World, centre: Vec3, half: Vec3) {
+    spawn_box_of(world, centre, half, plaster(), 0);
+}
+
 /// An axis-aligned box of half extent `half` at `centre`, its six faces laid
 /// out apart in UV1 (a 3 x 2 grid with a margin): a valid lightmap layout.
-pub fn spawn_box(world: &mut pulsar_scenedb::World, centre: Vec3, half: Vec3) {
+/// `flags` are its object row's.
+pub fn spawn_box_of(
+    world: &mut pulsar_scenedb::World,
+    centre: Vec3,
+    half: Vec3,
+    row: MaterialRow,
+    flags: u32,
+) {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     for axis in 0..3 {
@@ -75,13 +104,7 @@ pub fn spawn_box(world: &mut pulsar_scenedb::World, centre: Vec3, half: Vec3) {
     let mesh = world.spawn();
     world.insert(mesh, MeshComponent { vertices, indices });
     let material = world.spawn();
-    let row = MaterialComponent::from(helio_mats::MaterialRow::new(
-        [0.7, 0.7, 0.7, 1.0],
-        0.8,
-        0.0,
-        [0.0; 3],
-        0.0,
-    ));
+    let row = MaterialComponent::from(row);
     world.insert(material, row);
     let store = world.gpu_mirror().cloned().unwrap();
     let vertex_range = MeshComponent::vertices_gpu_handle(store.store(), mesh.index()).unwrap();
@@ -98,7 +121,7 @@ pub fn spawn_box(world: &mut pulsar_scenedb::World, centre: Vec3, half: Vec3) {
         vertex_range.offset as i32,
         row.material_class,
         0,
-        0,
+        flags,
     ));
     let entity = world.spawn();
     world.insert(entity, object);
@@ -111,7 +134,8 @@ pub fn gpu() -> Option<(Arc<wgpu::Device>, Arc<wgpu::Queue>)> {
         ..Default::default()
     }))
     .ok()?;
-    let features = required_wgpu_features(helio::usable_adapter_features(&adapter));
+    // Software rays too: they build the pipelines used here.
+    let features = required_wgpu_features(adapter.features());
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         required_features: features,
         required_limits: required_wgpu_limits(adapter.limits()),
@@ -128,7 +152,8 @@ pub fn renderer(
     queue: &Arc<wgpu::Queue>,
     scene: &pulsar_scenedb::SceneDb,
 ) -> helio::Renderer {
-    let config = RendererConfig::new(SIZE, SIZE, wgpu::TextureFormat::Rgba8Unorm);
+    let config = RendererConfig::new(SIZE, SIZE, wgpu::TextureFormat::Rgba8Unorm)
+        .with_render_scale(1.0);
     RendererBuilder::new(config.clone(), scene.world.gpu_mirror().cloned().unwrap())
         .with_graph(helio_mesh_host::presets::with(
             helio_presets::Preset::Deferred,
@@ -210,4 +235,80 @@ pub fn frame(
         bytemuck::cast_slice::<u8, [u8; 4]>(&readback.slice(..).get_mapped_range().unwrap())
             .to_vec();
     pixels
+}
+
+/// Traces `camera`'s image with the frame's reference path tracer until a pixel
+/// has `paths` paths: each pixel's radiance, and its light that left the
+/// surface by a diffuse first bounce; and the picture the frame shows of it.
+pub fn reference(
+    renderer: &mut helio::Renderer,
+    scene: &mut pulsar_scenedb::SceneDb,
+    bounces: u32,
+    camera: &Camera,
+    paths: u32,
+) -> ([Vec<Vec3>; 2], Vec<[u8; 4]>) {
+    use helio_pass_reference::{ReferenceSettings, REFERENCE_HANDLE, REFERENCE_VIEW};
+    let (device, queue) = (renderer.device().clone(), renderer.queue().clone());
+    renderer.set_feature(ReferenceSettings {
+        max_depth: bounces,
+        ..Default::default()
+    });
+    let mut rays = SceneDbRayTracing::partial(device.clone(), queue.clone());
+    let started = std::time::Instant::now();
+    let (image, picture) = loop {
+        scene.world.flush_gpu_mirror(&queue);
+        rays.prepare(&scene.world).expect("the rays' scene");
+        rays.publish(renderer);
+        let picture = frame(&device, &queue, renderer, scene, REFERENCE_VIEW, camera, 1);
+        let image = renderer.offered(REFERENCE_HANDLE).and_then(|r| r.image());
+        match image {
+            Some(image) if image.paths >= u64::from(SIZE * SIZE * paths) => break (image, picture),
+            _ => assert!(started.elapsed().as_secs() < 300, "no reference image"),
+        }
+    };
+    let light = [&image.image, &image.diffuse].map(|sums| {
+        let sums: Vec<[f32; 4]> = read(&device, &queue, sums);
+        assert_eq!(image.size, [SIZE; 2]);
+        sums[..(SIZE * SIZE) as usize]
+            .iter()
+            .map(|sum| Vec3::new(sum[0], sum[1], sum[2]) / sum[3])
+            .collect()
+    });
+    (light, picture)
+}
+
+/// The frame's indirect diffuse light (irradiance over pi) at each pixel, and
+/// how much it holds it.
+pub fn indirect_diffuse(renderer: &helio::Renderer) -> Vec<(Vec3, f32)> {
+    let buffer = renderer
+        .buffer_of(helio_frame_api::lighting::INDIRECT_DIFFUSE)
+        .expect("something publishes the indirect diffuse light");
+    read::<[half::f16; 4]>(renderer.device(), renderer.queue(), buffer)
+        .into_iter()
+        .take((SIZE * SIZE) as usize)
+        .map(|texel| {
+            let [r, g, b, weight] = texel.map(half::f16::to_f32);
+            (Vec3::new(r, g, b), weight)
+        })
+        .collect()
+}
+
+fn read<T: bytemuck::Pod>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    buffer: &wgpu::Buffer,
+) -> Vec<T> {
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: buffer.size(),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_buffer_to_buffer(buffer, 0, &readback, 0, buffer.size());
+    queue.submit([encoder.finish()]);
+    readback.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    let values = bytemuck::cast_slice(&readback.slice(..).get_mapped_range().unwrap()).to_vec();
+    values
 }

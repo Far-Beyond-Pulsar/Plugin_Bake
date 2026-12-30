@@ -1,103 +1,64 @@
 //! # helio-bake
 //!
-//! Baked lighting (`pulsar.bake`): offline bakes through Nebula, cached on
-//! disk by their inputs, rendered through the frame's contracts.
+//! Baked lighting (`pulsar.bake`): light traced once, at rest, and rendered
+//! through the frame's contracts.
 //!
-//! | Bake | What it produces | How the frame reads it |
+//! | Bake | What it holds | How the frame reads it |
 //! |---|---|---|
-//! | Lightmap | Each object's indirect (bounced) irradiance in an atlas | The objects' atlas UV as the G-buffer surface payload; [`BakedIrradiancePass`] writes it into the frame's indirect diffuse, over the GI probes' |
-//! | Reflection probes | A pre-filtered cube array | The frame's environment cubes |
+//! | Lightmap | The indirect light on each surface, in an atlas | The surfaces' atlas UV as the G-buffer surface payload; [`BakedIrradiancePass`] writes it into the frame's indirect diffuse, over the GI probes' |
+//! | Reflection captures | A pre-filtered cube array | The frame's environment cubes |
 //! | PVS | A cell-to-cell visibility bitfield | The meshes' culling (`helio_bake_api::BAKED_PVS`) |
 //!
-//! Lights stay dynamic: the lightmap holds indirect light only (stationary
-//! lights in another engine's terms), so a moved light's direct light and shadows
-//! stay right and nothing is counted twice.
+//! The renderer's own path tracer (`helio_pass_reference`) traces the light:
+//! the scene's own materials, lights, sky and media, as every kind's tracer and
+//! light sampler answers them, so a bake shows what the frame's light would
+//! come to with no end of samples. It traces only what never moves. Direct
+//! light is left out (lights stay the lights' own at runtime, with their
+//! shadows), so nothing is counted twice.
 //!
 //! ## Usage
 //!
+//! A host with a renderer whose graph holds the reference path tracer built
+//! with [`BakeQuality::reference`] draws a [`BakeJob`]'s frames, stores the
+//! [`Bake`] and installs it, on this renderer or any other:
+//!
 //! ```rust,ignore
-//! // Bake (blocking) and install: the next graph build adds the bake's nodes.
-//! let baked = helio_bake::run_bake_blocking(device, queue, &scene, &BakeConfig::fast("hall"))?;
-//! renderer.set_feature(helio_bake::BakedLighting::new(std::sync::Arc::new(baked)));
+//! let mut job = BakeJob::new(device, queue, &scene, quality);
+//! while let Some(eye) = job.eye() {
+//!     renderer.render(&camera_at(eye), &view)?;
+//!     job.advance(&renderer.offered(REFERENCE_HANDLE).unwrap());
+//! }
+//! let baked = BakedData::upload(device, queue, &job.finish()?);
+//! baked.place(device, queue, rows);
+//! renderer.set_feature(BakedLighting::new(Arc::new(baked)));
 //! ```
 //!
-//! A standalone host builds the scene from its SceneDB rows with
-//! `helio-bake-host`, which does both steps.
+//! `helio-bake-host` does so for a standalone host, the bake plugin's
+//! component crate for the engine.
 
-mod bake;
-mod cache;
 mod config;
+mod cubes;
 mod data;
 mod feature;
+mod filter;
 mod inject;
 mod irradiance;
+mod job;
+mod lightmap;
+mod pvs;
+mod scene;
+mod store;
 
-pub use bake::{run_bake_blocking, BakeError};
-pub use cache::BakeStore;
-pub use config::{BakeConfig, ProbeSpec};
+pub use config::{BakeConfig, BakeStore};
 pub use data::BakedData;
 pub use feature::{BakeFeature, BakedLighting};
 pub use inject::{BakeInjectPass, InjectPorts};
 pub use irradiance::{BakedIrradiancePass, IrradiancePorts};
+pub use job::BakeJob;
+pub use scene::{BakeCapture, BakeQuality, BakeScene, BakeSurface, SurfaceKey};
+pub use store::Bake;
 
-// Re-export the Nebula scene types users need to build a bake's scene.
-pub use nebula::core::scene::{
-    BakeMesh, LightSource, LightSourceKind, MaterialDesc as BakeMaterialDesc,
-};
-pub use nebula::light::LightmapConfig;
-pub use nebula::prelude::{BakeContext, NullReporter, SceneGeometry};
-pub use nebula::probe::ProbeConfig;
+// The Nebula scene types a visibility bake's scene is made of.
+pub use nebula::core::scene::{BakeMesh, MaterialDesc as BakeMaterialDesc};
+pub use nebula::prelude::SceneGeometry;
 pub use nebula::visibility::PvsConfig;
-
-/// The id a baked mesh carries: its object's `static_objects` row (the
-/// object entity's index) in bytes 0..8 and the tag 1 in bytes 8..16, both
-/// little-endian, so the bake's lightmap region for the mesh lands at that
-/// row of `helio_bake_api::LIGHTMAP_REGIONS`. The nil id (no object) gets
-/// no region.
-pub fn bake_mesh_id(object_row: u32) -> uuid::Uuid {
-    let mut id_bytes = [0u8; 16];
-    id_bytes[0..8].copy_from_slice(&u64::from(object_row).to_le_bytes());
-    id_bytes[8..16].copy_from_slice(&1u64.to_le_bytes());
-    uuid::Uuid::from_bytes(id_bytes)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A mesh id recovers to its object row at the region the drawer reads.
-    #[test]
-    fn mesh_ids_land_at_their_object_rows() {
-        let regions: Vec<_> = [7u32, 2]
-            .iter()
-            .map(|&row| {
-                let bytes = bake_mesh_id(row).into_bytes();
-                cache::CachedAtlasRegion {
-                    mesh_id: [
-                        u64::from_le_bytes(bytes[..8].try_into().unwrap()),
-                        u64::from_le_bytes(bytes[8..].try_into().unwrap()),
-                    ],
-                    uv_offset: [0.5, 0.25],
-                    uv_scale: [0.25, 0.25],
-                }
-            })
-            .chain([cache::CachedAtlasRegion {
-                mesh_id: [0, 0],
-                uv_offset: [0.0, 0.0],
-                uv_scale: [1.0, 1.0],
-            }])
-            .collect();
-        let dense = data::object_regions(&regions, (1024, 1024));
-        assert_eq!(dense.len(), 8);
-        assert_eq!(dense[7].offset, [0.5, 0.25]);
-        assert_eq!(dense[2].scale, [0.25, 0.25]);
-        assert_eq!(
-            dense[0],
-            helio_bake_api::LightmapRegion::default(),
-            "nil ids get no region"
-        );
-        let half = 0.5 / 1024.0;
-        assert_eq!(dense[7].clamp_min, [0.5 + half, 0.25 + half]);
-        assert_eq!(dense[7].clamp_max, [0.75 - half, 0.5 - half]);
-    }
-}
