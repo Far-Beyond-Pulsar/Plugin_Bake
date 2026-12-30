@@ -8,6 +8,11 @@ const CACHE_MAGIC: &[u8; 8] = b"HLBKCACH";
 /// files are rejected (4: indirect-only lightmaps, regions by object row;
 /// 5: visibility that hides only what was looked at and found blocked).
 const CACHE_VERSION: u32 = 5;
+/// How values are written: as bincode 1 did, so existing caches stay valid.
+const FORMAT: bincode::config::Configuration<
+    bincode::config::LittleEndian,
+    bincode::config::Fixint,
+> = bincode::config::legacy();
 
 // ── On-disk representations ────────────────────────────────────────────────────
 
@@ -100,7 +105,7 @@ impl<'a> BakeCache<'a> {
         let Some(store) = self.store else {
             return Ok(());
         };
-        let payload = bincode::serialize(value).map_err(BakeError::Serialize)?;
+        let payload = bincode::serde::encode_to_vec(value, FORMAT)?;
         let mut bytes = Vec::with_capacity(20 + payload.len());
         bytes.extend_from_slice(CACHE_MAGIC);
         bytes.extend_from_slice(&CACHE_VERSION.to_le_bytes());
@@ -132,7 +137,8 @@ impl<'a> BakeCache<'a> {
             log::info!("Bake cache {name} is stale (other format or inputs). Will re-bake.");
             return Ok(None);
         }
-        let value: T = bincode::deserialize(&bytes[20..]).map_err(|e| {
+        let decoded = bincode::serde::decode_from_slice(&bytes[20..], FORMAT);
+        let (value, _): (T, usize) = decoded.map_err(|e| {
             log::warn!("Bake cache {name} failed to deserialize: {e}. Will re-bake.");
             BakeError::Deserialize(e)
         })?;
@@ -178,7 +184,10 @@ pub(crate) fn input_key<S: Serialize>(
     settings: &S,
 ) -> Result<u64, BakeError> {
     let mut hasher = twox_hash::XxHash3_64::default();
-    std::hash::Hasher::write(&mut hasher, &bincode::serialize(scene)?);
-    std::hash::Hasher::write(&mut hasher, &bincode::serialize(settings)?);
+    std::hash::Hasher::write(&mut hasher, &bincode::serde::encode_to_vec(scene, FORMAT)?);
+    std::hash::Hasher::write(
+        &mut hasher,
+        &bincode::serde::encode_to_vec(settings, FORMAT)?,
+    );
     Ok(std::hash::Hasher::finish(&hasher))
 }
