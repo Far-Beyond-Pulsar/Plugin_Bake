@@ -103,7 +103,10 @@ fn input_key(scene: &HostScene<'_>, config: &BakeConfig) -> u64 {
     for (entity, row) in world.query::<&LightComponent>() {
         rows(entity, bytemuck::bytes_of(row));
     }
-    let settings = format!("{:?} {:?} {:?}", config.quality, config.captures, config.pvs);
+    let settings = format!(
+        "{:?} {:?} {:?}",
+        config.quality, config.captures, config.pvs
+    );
     hasher.write(settings.as_bytes());
     hasher.finish()
 }
@@ -196,7 +199,9 @@ fn trace_light(
         if let Some(tracer) = &tracer {
             job.advance(tracer);
         }
-        let paths = tracer.and_then(|tracer| tracer.image()).map_or(0, |i| i.paths);
+        let paths = tracer
+            .and_then(|tracer| tracer.image())
+            .map_or(0, |i| i.paths);
         if paths != last {
             (last, moved) = (paths, Instant::now());
         }
@@ -376,15 +381,22 @@ mod bake_scene_tests {
         let mut world = World::new();
         let mesh = world.spawn();
         let vertex = |position: [f32; 3]| {
-            let mut vertex =
-                PackedVertex::from_components(position, [0.0, 0.0, 1.0], [0.0; 2], [1.0, 0.0, 0.0], 1.0);
+            let mut vertex = PackedVertex::from_components(
+                position,
+                [0.0, 0.0, 1.0],
+                [0.0; 2],
+                [1.0, 0.0, 0.0],
+                1.0,
+            );
             vertex.set_lightmap_uv([position[0], position[1]]);
             vertex
         };
         world.insert(
             mesh,
             MeshComponent {
-                vertices: [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].map(vertex).to_vec(),
+                vertices: [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+                    .map(vertex)
+                    .to_vec(),
                 indices: vec![0, 1, 2],
             },
         );
@@ -414,7 +426,11 @@ mod bake_scene_tests {
         spawn(generation, 30.0, helio_mesh_api::INSTANCE_FLAG_MOVABLE);
 
         let scene = bake_scene_from_world(&world);
-        assert_eq!(scene.solids.meshes.len(), 2, "stale object rows are skipped");
+        assert_eq!(
+            scene.solids.meshes.len(),
+            2,
+            "stale object rows are skipped"
+        );
         let [surface] = &scene.light.surfaces[..] else {
             panic!("what moves gets no lightmap");
         };

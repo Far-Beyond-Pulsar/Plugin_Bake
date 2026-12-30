@@ -56,7 +56,8 @@ pub(crate) fn denoise(pixels: &[Option<Pixel>], size: [u32; 2], span: f32) -> Ve
             .filter_map(move |(dx, dy)| {
                 let (x, y) = (x + dx * step, y + dy * step);
                 let within = x >= 0 && y >= 0 && x < w && y < h;
-                let kernel = KERNEL[dx.unsigned_abs() as usize] * KERNEL[dy.unsigned_abs() as usize];
+                let kernel =
+                    KERNEL[dx.unsigned_abs() as usize] * KERNEL[dy.unsigned_abs() as usize];
                 within.then_some(((y * w + x) as usize, kernel))
             })
     };

@@ -194,7 +194,8 @@ impl Given {
         }
         let mut changes = Vec::new();
         if world.read_changes(&mut self.meshes, &mut changes) == ChangeRead::Complete {
-            self.waiting.extend(changes.iter().map(|change| change.entity));
+            self.waiting
+                .extend(changes.iter().map(|change| change.entity));
         } else {
             self.waiting = in_world(&self.layouts, world);
         }

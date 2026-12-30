@@ -96,7 +96,9 @@ impl Level {
             .map(|i| {
                 let (face, at) = (i / (side * side), i % (side * side));
                 let (x, y) = (2 * (at % side), 2 * (at / side));
-                (own(face, x, y) + own(face, x + 1, y) + own(face, x, y + 1)
+                (own(face, x, y)
+                    + own(face, x + 1, y)
+                    + own(face, x, y + 1)
                     + own(face, x + 1, y + 1))
                     * 0.25
             })
@@ -114,9 +116,10 @@ impl Level {
             let (x, y) = (x.min(last) as u32, y.min(last) as u32);
             self.texels[((face * self.side + y) * self.side + x) as usize]
         };
-        read(lo.x, lo.y)
-            .lerp(read(lo.x + 1.0, lo.y), f.x)
-            .lerp(read(lo.x, lo.y + 1.0).lerp(read(lo.x + 1.0, lo.y + 1.0), f.x), f.y)
+        read(lo.x, lo.y).lerp(read(lo.x + 1.0, lo.y), f.x).lerp(
+            read(lo.x, lo.y + 1.0).lerp(read(lo.x + 1.0, lo.y + 1.0), f.x),
+            f.y,
+        )
     }
 }
 

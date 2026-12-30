@@ -61,7 +61,11 @@ impl<'a> Lit<'a> {
         Some(Self {
             id,
             at,
-            sections: draw.sections.iter().map(|part| range(part).map(|x| x as usize)).collect(),
+            sections: draw
+                .sections
+                .iter()
+                .map(|part| range(part).map(|x| x as usize))
+                .collect(),
             key: mesh.source_key().0,
             vertices,
             indices,
@@ -141,7 +145,9 @@ impl<'a> Lit<'a> {
             .collect();
         let corners = self.indices.as_chunks::<3>().0.iter();
         let corners = corners.map(|t| t.map(|vertex| positions[vertex as usize]));
-        let area: f32 = corners.map(|[a, b, c]| (b - a).cross(c - a).length() * 0.5).sum();
+        let area: f32 = corners
+            .map(|[a, b, c]| (b - a).cross(c - a).length() * 0.5)
+            .sum();
         let texels = area.sqrt() * scale * texels_per_metre;
         let sections = self.sections.iter().copied();
         let layout = Layout::new(&positions, self.indices, sections, texels);

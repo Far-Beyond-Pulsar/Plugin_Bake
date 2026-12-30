@@ -1,7 +1,7 @@
 # Plugin_Bake
 
-Baked lighting: offline lightmaps (indirect light), reflection probes and
-visibility, rendered through the frame's contracts.
+Baked lighting: the light that bounces, traced once and kept with the level as
+lightmaps and reflection cubes, and rendered through the frame's contracts.
 
 `pulsar.bake` ("Baked Lighting") is a plugin of
 [Pulsar-Native](https://github.com/Far-Beyond-Pulsar/Pulsar-Native), the engine and editor that renders with
@@ -20,34 +20,18 @@ phases and api crates.
 | Crate | Path | What |
 |---|---|---|
 | `helio-bake-api` | `api/` | The contract other kinds read: the lightmap-UV G-buffer surface payload, the per-object lightmap regions (by `static_objects` row) and their WGSL, the PVS |
-| `bake_plugin` | `./` (`src/`) | The plugin's root crate: registers the Helio feature |
-| `helio-bake` | `feature/` | Nebula bakes cached by their inputs, and the feature that renders them: the inject node (regions, reflection probes, PVS) and the lightmap's irradiance into the frame's indirect diffuse |
+| `bake_plugin` | `./` (`src/`) | The plugin's root crate: registers everything below |
+| `helio-bake` | `feature/` | The bake job (what the renderer's path tracer traces, and what becomes of it), lightmap layouts, a bake's bytes, and the feature that renders one |
+| `bake_component` | `component/` | The level's `BakedLightingComponent`, its `.bakedlight` file, loading and showing it, and the bake of a level |
+| `bake_editor` | `editor/` | The level editor's Lighting mode, and the assistant's tools |
 | `helio-bake-host` | `host/` | Baking for standalone hosts: a bake's scene from SceneDB rows, the bake installed on a renderer |
-| Nebula | `vendor/nebula/` | The baker (its own Cargo workspace; `helio-bake` uses its lightmap, probe and visibility passes) |
+| Nebula | `vendor/nebula/` | A baker (its own Cargo workspace), of which `helio-bake` uses the visibility pass |
 
-## How a bake renders
+## How it works
 
-- **Lightmaps need a lightmap UV channel (UV1).** A mesh without one gets no
-  lightmap region (it still occludes and reflects light in the bake); a
-  scene with none bakes no lightmap. Tiled texture UVs are never used.
-- **Lightmaps hold indirect light only.** Lights stay dynamic: direct light
-  and shadows are the lights' own at runtime (another engine's stationary lights),
-  so a moved light stays right and nothing is counted twice.
-- The feature requests the G-buffer's surface payload
-  (`helio_frame_api::gbuffer::request_payload`, `LIGHTMAP_UV`); the meshes'
-  G-buffer drawer then writes each lightmapped object's atlas UV, from the
-  regions the bake publishes.
-- After the GI probes' resolve, the irradiance node writes the lightmap's
-  irradiance into the frame's indirect diffuse at every lightmapped pixel;
-  every other pixel keeps the probes'. No lighting model samples a lightmap.
-- A host bakes and installs the result with `Renderer::set_feature(BakedLighting::new(..))`
-  (`helio_bake_host::bake` does both); the graph rebuilds with the bake's
-  nodes.
-- Bakes persist in a store the host supplies (`BakeStore`, bytes by name;
-  `helio_bake_host::disk_store` keeps `{dir}/{scene}_{pass}.bin` through
-  the engine's file system). Each entry holds a hash of the pass's inputs
-  (the scene and the pass's settings): editing either re-bakes. The bake
-  itself does no IO; without a store every run bakes.
+[Baked lighting](https://pulsarnative.com/docs/engine-dev/rendering/baked-lighting) in the engine's documentation
+explains how a bake is made, stored and rendered, and its limits.
+[Bake lighting](https://pulsarnative.com/docs/guides/game-dev/baked-lighting) shows how to use it.
 
 ## Building and testing
 
@@ -59,8 +43,8 @@ checkout:
 ```bash
 git clone --recursive https://github.com/Far-Beyond-Pulsar/Pulsar-Native
 cd Pulsar-Native
-cargo check -p helio-bake-api -p bake_plugin -p helio-bake -p helio-bake-host --tests
-cargo test -p helio-bake-api -p bake_plugin -p helio-bake -p helio-bake-host
+cargo check -p helio-bake-api -p bake_plugin -p bake_component -p bake_editor -p helio-bake -p helio-bake-host --tests
+cargo test -p helio-bake-api -p bake_plugin -p bake_component -p helio-bake -p helio-bake-host
 ```
 
 The plugin's real-frame checks are the cathedral examples of the meshes, GI,

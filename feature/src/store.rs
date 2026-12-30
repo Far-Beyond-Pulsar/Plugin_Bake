@@ -114,9 +114,10 @@ impl Bake {
 
     /// What it takes on the GPU, in bytes.
     pub fn gpu_bytes(&self) -> u64 {
-        let lightmap = self.lightmap.iter().map(|lightmap| {
-            lightmap.light.len() + lightmap.emitters.as_ref().map_or(0, Vec::len)
-        });
+        let lightmap = self
+            .lightmap
+            .iter()
+            .map(|lightmap| lightmap.light.len() + lightmap.emitters.as_ref().map_or(0, Vec::len));
         let cubes = self.cubes.iter().map(|cubes| cubes.texels.len());
         4 * lightmap.chain(cubes).sum::<usize>() as u64
     }
@@ -185,7 +186,10 @@ fn rgb9e5(light: Vec3) -> u32 {
     if (largest / step(exponent)).round() >= 512.0 {
         exponent += 1;
     }
-    let [r, g, b] = (light / step(exponent)).round().to_array().map(|x| x as u32);
+    let [r, g, b] = (light / step(exponent))
+        .round()
+        .to_array()
+        .map(|x| x as u32);
     r | (g << 9) | (b << 18) | ((exponent as u32) << 27)
 }
 
@@ -216,7 +220,10 @@ mod tests {
             assert!(error <= light / 511.0 + 3e-8, "{light}: {error}");
         }
         assert_eq!(rgb9e5(Vec3::splat(-1.0)), 0);
-        assert_eq!(rgb9e5(Vec3::splat(f32::INFINITY)), rgb9e5(Vec3::splat(65408.0)));
+        assert_eq!(
+            rgb9e5(Vec3::splat(f32::INFINITY)),
+            rgb9e5(Vec3::splat(65408.0))
+        );
     }
 
     #[test]

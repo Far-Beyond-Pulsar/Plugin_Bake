@@ -152,7 +152,10 @@ impl LightingPanel {
     /// Looks at what the level is made of when it changed.
     fn compare(&mut self, cx: &mut Context<Self>) {
         let has_bake = matches!(self.shown.light, Light::Baked(_));
-        let is_due = self.compared.last.is_none_or(|at| at.elapsed() > COMPARE_EVERY);
+        let is_due = self
+            .compared
+            .last
+            .is_none_or(|at| at.elapsed() > COMPARE_EVERY);
         let is_idle = !matches!(self.shown.job, Status::Running(_)) && !self.shown.is_playing;
         if !has_bake || !is_due || !is_idle || self.compared.running.is_some() {
             return;
@@ -234,11 +237,7 @@ impl LightingPanel {
                     .text_sm()
                     .child(job::stage_name(stage))
                     .when(matches!(stage, bake::Stage::Tracing(_)), |row| {
-                        row.child(
-                            div()
-                                .font_family(tokens::MONO)
-                                .child(format!("{done:.0}%")),
-                        )
+                        row.child(div().font_family(tokens::MONO).child(format!("{done:.0}%")))
                     }),
             )
             .child(Progress::new().value(done))

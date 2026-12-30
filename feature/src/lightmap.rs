@@ -127,9 +127,14 @@ fn pack(
         .collect();
     sized.sort_by_key(|(surface, (size, _))| (std::cmp::Reverse(size[1]), *surface));
     let sizes: Vec<_> = sized.iter().map(|(_, (size, _))| *size).collect();
-    let area: u64 = sizes.iter().map(|s| u64::from(s[0]) * u64::from(s[1])).sum();
+    let area: u64 = sizes
+        .iter()
+        .map(|s| u64::from(s[0]) * u64::from(s[1]))
+        .sum();
     let widest = sizes.iter().map(|size| size[0]).max()?;
-    let square = ((area as f64).sqrt() as u32).max(widest).next_multiple_of(ALIGN);
+    let square = ((area as f64).sqrt() as u32)
+        .max(widest)
+        .next_multiple_of(ALIGN);
     let mut width = square;
     while width <= max {
         let (places, height) = shelves(&sizes, width);

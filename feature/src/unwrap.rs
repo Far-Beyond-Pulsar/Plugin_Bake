@@ -64,8 +64,14 @@ impl Layout {
     /// Whether it is one of a mesh with this many vertices and indices.
     pub fn fits(&self, vertices: usize, indices: usize) -> bool {
         self.indices.len() == indices
-            && self.vertices.iter().all(|(own, _)| (*own as usize) < vertices)
-            && self.indices.iter().all(|at| (*at as usize) < self.vertices.len())
+            && self
+                .vertices
+                .iter()
+                .all(|(own, _)| (*own as usize) < vertices)
+            && self
+                .indices
+                .iter()
+                .all(|at| (*at as usize) < self.vertices.len())
     }
 }
 
@@ -192,7 +198,9 @@ impl Chart {
             .map(|edge| edge.reject_from_normalized(up))
             .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()));
         let along = longest.unwrap_or_default();
-        let along = along.try_normalize().unwrap_or_else(|| up.any_orthonormal_vector());
+        let along = along
+            .try_normalize()
+            .unwrap_or_else(|| up.any_orthonormal_vector());
         let across = up.cross(along);
         let mut flat: Vec<[Vec2; 3]> = triangles
             .iter()
@@ -212,7 +220,11 @@ impl Chart {
         Self {
             triangles,
             corners: flat,
-            size: if stands { Vec2::new(size.y, size.x) } else { size },
+            size: if stands {
+                Vec2::new(size.y, size.x)
+            } else {
+                size
+            },
         }
     }
 
@@ -259,7 +271,11 @@ fn place(charts: &[Chart], texels: f32) -> (Vec<Vec2>, f32) {
         let gap = (gap * SIDE as f32) as u32;
         let sizes: Vec<[u32; 2]> = charts
             .iter()
-            .map(|chart| (chart.size * units).to_array().map(|x| x.ceil() as u32 + gap))
+            .map(|chart| {
+                (chart.size * units)
+                    .to_array()
+                    .map(|x| x.ceil() as u32 + gap)
+            })
             .collect();
         // The last of a row and the last row need no gap after them.
         let within = SIDE + gap;
@@ -282,14 +298,21 @@ mod tests {
     /// `layout` of a mesh as a surface.
     fn surface(positions: &[Vec3], layout: &Layout) -> BakeSurface {
         BakeSurface {
-            key: SurfaceKey { object: 0, section: 0 },
+            key: SurfaceKey {
+                object: 0,
+                section: 0,
+            },
             positions: layout
                 .vertices
                 .iter()
                 .map(|(own, _)| positions[*own as usize].to_array())
                 .collect(),
             normals: vec![[0.0, 1.0, 0.0]; layout.vertices.len()],
-            uvs: layout.vertices.iter().map(|(_, uv)| Layout::uv(*uv)).collect(),
+            uvs: layout
+                .vertices
+                .iter()
+                .map(|(_, uv)| Layout::uv(*uv))
+                .collect(),
             indices: layout.indices.clone(),
         }
     }
@@ -320,8 +343,13 @@ mod tests {
             [0, 4, 6, 2],
             [1, 3, 7, 5],
         ];
-        let indices = quads.iter().flat_map(|[a, b, c, d]| [*a, *b, *c, *a, *c, *d]);
-        ((0..8).map(|i| corner(i) * size).collect(), indices.collect())
+        let indices = quads
+            .iter()
+            .flat_map(|[a, b, c, d]| [*a, *b, *c, *a, *c, *d]);
+        (
+            (0..8).map(|i| corner(i) * size).collect(),
+            indices.collect(),
+        )
     }
 
     #[test]
@@ -338,9 +366,9 @@ mod tests {
             let laid = Vec2::from(Layout::uv(a.1)).distance(Vec2::from(Layout::uv(b.1)));
             scales.push(laid / long);
         }
-        let (min, max) = scales
-            .iter()
-            .fold((f32::MAX, 0.0f32), |(min, max), s| (min.min(*s), max.max(*s)));
+        let (min, max) = scales.iter().fold((f32::MAX, 0.0f32), |(min, max), s| {
+            (min.min(*s), max.max(*s))
+        });
         assert!(max / min < 1.05, "{min} {max}");
     }
 

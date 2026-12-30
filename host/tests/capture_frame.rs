@@ -126,5 +126,8 @@ fn a_mirror_shows_the_captures_cube_as_the_room_is() {
         near as f32 / mirrored as f32
     };
     let (without, with) = (near(&without), near(&with));
-    assert!(with > 0.9 && without < 0.5, "without {without}, with {with}, exposed {exposure}");
+    assert!(
+        with > 0.9 && without < 0.5,
+        "without {without}, with {with}, exposed {exposure}"
+    );
 }

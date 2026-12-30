@@ -178,12 +178,20 @@ fn the_lightmap_holds_the_light_that_is_there() {
     assert!(still.count() > light.len() / 2);
     let shown = |of: &[(Vec3, f32)]| {
         let of = of.iter().zip(&beside_a_mover);
-        let of = of.map(|((light, _), (_, weight))| if *weight > 0.99 { *light } else { Vec3::ZERO });
+        let of =
+            of.map(|((light, _), (_, weight))| if *weight > 0.99 { *light } else { Vec3::ZERO });
         blocks(&of.collect::<Vec<_>>())
     };
-    for (block, (alone, beside)) in shown(&light).iter().zip(&shown(&beside_a_mover)).enumerate() {
+    for (block, (alone, beside)) in shown(&light)
+        .iter()
+        .zip(&shown(&beside_a_mover))
+        .enumerate()
+    {
         let apart = (*alone - *beside).abs().max_element();
-        assert!(apart <= 0.02 * alone.max_element(), "block {block}: {alone} {beside}");
+        assert!(
+            apart <= 0.02 * alone.max_element(),
+            "block {block}: {alone} {beside}"
+        );
     }
     let light: Vec<_> = light.into_iter().map(|(light, _)| light).collect();
     let light = blocks(&light);
@@ -199,8 +207,17 @@ fn the_lightmap_holds_the_light_that_is_there() {
     let mean = shares.iter().sum::<Vec3>() / shares.len() as f32;
     // Its gloss mirrors some of the 4% it can.
     let paint = mean / PLASTER;
-    assert!(paint.min_element() > 0.96 && paint.max_element() < 1.0, "{paint}");
-    let off = shares.iter().filter(|share| (**share / mean - 1.0).abs().max_element() > 0.12);
+    assert!(
+        paint.min_element() > 0.96 && paint.max_element() < 1.0,
+        "{paint}"
+    );
+    let off = shares
+        .iter()
+        .filter(|share| (**share / mean - 1.0).abs().max_element() > 0.12);
     let off: Vec<_> = off.collect();
-    assert!(off.len() <= shares.len() / 20, "of {}: {off:?}", shares.len());
+    assert!(
+        off.len() <= shares.len() / 20,
+        "of {}: {off:?}",
+        shares.len()
+    );
 }

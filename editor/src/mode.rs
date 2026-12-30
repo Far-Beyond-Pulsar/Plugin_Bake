@@ -47,9 +47,9 @@ impl ToolMode for LightingMode {
     ) -> Vec<Arc<dyn ui::dock::PanelView>> {
         let state = ctx.state.clone();
         let window = &mut *ctx.window;
-        vec![Arc::new(ctx.cx.new(|cx| {
-            LightingPanel::new(state, window, cx)
-        }))]
+        vec![Arc::new(
+            ctx.cx.new(|cx| LightingPanel::new(state, window, cx)),
+        )]
     }
 
     fn on_mode_entered(&mut self, _: &mut ToolModeContext) {}

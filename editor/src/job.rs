@@ -66,7 +66,10 @@ pub fn start(state: &SharedState) -> Result<(), String> {
     let scene = editor.scene.shared_scene();
     {
         let mut job = JOB.lock();
-        if job.as_ref().is_some_and(|job| matches!(job.at, Status::Running(_))) {
+        if job
+            .as_ref()
+            .is_some_and(|job| matches!(job.at, Status::Running(_)))
+        {
             return Err(t!("Bake.Busy").to_string());
         }
         *job = Some(Job {

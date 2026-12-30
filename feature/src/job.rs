@@ -95,7 +95,9 @@ impl BakeJob {
         scene: &BakeScene,
         quality: BakeQuality,
     ) -> Self {
-        let max = quality.max_atlas.min(device.limits().max_texture_dimension_2d);
+        let max = quality
+            .max_atlas
+            .min(device.limits().max_texture_dimension_2d);
         let atlas = Atlas::lay_out(&scene.surfaces, quality.texels_per_metre, max);
         let looks = if scene.captures.is_empty() {
             Vec::new()
@@ -245,10 +247,12 @@ impl BakeJob {
         self.queue.submit([encoder.finish()]);
         let state = Arc::new(AtomicU8::new(WAITING));
         let mapped = state.clone();
-        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
-            let state = if result.is_ok() { READY } else { LOST };
-            mapped.store(state, Ordering::Release);
-        });
+        buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, move |result| {
+                let state = if result.is_ok() { READY } else { LOST };
+                mapped.store(state, Ordering::Release);
+            });
         self.reading.push(Reading {
             batch: tracing.batch,
             copies: tracing.copies,

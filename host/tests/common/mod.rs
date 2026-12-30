@@ -13,10 +13,10 @@ use helio::{
     RendererBuilder, RendererConfig,
 };
 use helio_light_api::host_rows::LightComponent;
+use helio_light_host::ReflectionCaptureComponent;
 use helio_mats::host_rows::MaterialComponent;
 use helio_mats::MaterialRow;
 use helio_mesh_host::ray_tracing::SceneDbRayTracing;
-use helio_light_host::ReflectionCaptureComponent;
 use helio_mesh_host::{MeshComponent, StaticObjectComponent};
 
 pub const SIZE: u32 = 64;
@@ -152,8 +152,8 @@ pub fn renderer(
     queue: &Arc<wgpu::Queue>,
     scene: &pulsar_scenedb::SceneDb,
 ) -> helio::Renderer {
-    let config = RendererConfig::new(SIZE, SIZE, wgpu::TextureFormat::Rgba8Unorm)
-        .with_render_scale(1.0);
+    let config =
+        RendererConfig::new(SIZE, SIZE, wgpu::TextureFormat::Rgba8Unorm).with_render_scale(1.0);
     RendererBuilder::new(config.clone(), scene.world.gpu_mirror().cloned().unwrap())
         .with_graph(helio_mesh_host::presets::with(
             helio_presets::Preset::Deferred,
