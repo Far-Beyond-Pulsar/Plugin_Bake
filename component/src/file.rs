@@ -80,12 +80,12 @@ pub fn full_path(asset: &str) -> Option<PathBuf> {
     (!asset.is_empty()).then(|| Path::new(&root).join(asset))
 }
 
-/// The file of a bake that has none yet, by the id of the component that holds
-/// it.
-pub fn new_path(id: impl std::fmt::Display) -> BakedLightingPath {
+/// A file for a bake that has none yet.
+pub fn new_path() -> BakedLightingPath {
     let [extension, ..] = BakedLightingPath::EXTENSIONS else {
         unreachable!("it has one");
     };
+    let id = pulsar_scene_model::attachments::ComponentInstanceId::new();
     BakedLightingPath::from(format!("lighting/{id}.{extension}"))
 }
 

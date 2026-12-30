@@ -13,6 +13,8 @@
 //! - [`runtime`]: what every game links. The component class.
 //! - `rendering` (feature `gpu`): the Helio feature, what loads a level's bake
 //!   and what shows it on each renderer.
+//! - `editor` (feature `editor`): the Lighting mode and the assistant's tools
+//!   (`bake_editor`).
 //!
 //! Every registration names this crate as its origin (`p.origin()`), so the
 //! plugin gate skips all of them while a project disables the plugin.
@@ -33,8 +35,12 @@ pub fn build(p: &mut pulsar_plugins::PluginBuilder) {
     runtime::build(p);
     #[cfg(feature = "gpu")]
     rendering::build(p);
+    #[cfg(feature = "editor")]
+    editor::build(p);
 }
 
+#[cfg(feature = "editor")]
+mod editor;
 #[cfg(feature = "gpu")]
 mod rendering;
 pub mod runtime;

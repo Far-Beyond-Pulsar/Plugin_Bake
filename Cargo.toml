@@ -19,7 +19,7 @@ gpu = [
 # cargo build -p <this package> --release --features dll
 dll = ["editor", "dep:plugin_editor_api", "plugin_editor_api/editor", "plugin_editor_api/shared-dylibs"]
 # The Lighting mode and the assistant's tools.
-editor = ["gpu", "bake_component/editor"]
+editor = ["gpu", "bake_component/editor", "dep:bake_editor", "dep:ui_level_editor"]
 
 [dependencies]
 # The plugin library's editor plugin entry point (feature `dll`).
@@ -33,6 +33,9 @@ pulsar_scenedb = { workspace = true }
 bake_component = { path = "component", default-features = false }
 # The plugin's feature crate.
 helio-bake = { workspace = true, optional = true }
+# The Lighting mode (feature `editor`).
+bake_editor = { workspace = true, optional = true }
+ui_level_editor = { workspace = true, optional = true }
 helio = { workspace = true, optional = true }
 helio-feature-api = { workspace = true, optional = true }
 # The engine seams the plugin registers into: the game's slim feature set (as

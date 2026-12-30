@@ -1,0 +1,26 @@
+[package]
+name = "bake_editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Baked lighting (pulsar.bake): the level editor's Lighting mode, its panel, and the assistant's tools"
+
+[dependencies]
+bake_component = { workspace = true, features = ["editor"] }
+helio-bake = { workspace = true }
+ui_level_editor = { workspace = true }
+ui = { workspace = true }
+ui_common = { workspace = true }
+gpui-ce = { workspace = true }
+rust-i18n = { workspace = true }
+engine_backend = { workspace = true }
+editor_task_queue = { workspace = true }
+pulsar_scene_model = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tool_registry = { workspace = true }
+tool_registry_macros = { workspace = true }
+parking_lot = { workspace = true }
+
+[lints]
+workspace = true
