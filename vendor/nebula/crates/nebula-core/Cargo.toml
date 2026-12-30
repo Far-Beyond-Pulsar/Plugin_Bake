@@ -12,9 +12,9 @@ wgpu         = { version = "31", default-features = true, features = ["vulkan", 
 glam         = { version = "0.33", features = ["bytemuck", "serde"] }
 bytemuck     = { version = "1", features = ["derive"] }
 serde        = { version = "1", features = ["derive"] }
-thiserror    = "1"
+thiserror    = "2.0"
 async-trait  = "0.1"
 log          = "0.4"
 bitflags     = "2"
 uuid         = { version = "1", features = ["v4", "serde"] }
-pollster     = "0.3"
+pollster     = "1.0"

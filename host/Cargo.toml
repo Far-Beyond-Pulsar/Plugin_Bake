@@ -26,5 +26,5 @@ helio-components = { workspace = true }
 helio-core = { workspace = true }
 helio-mesh-host = { workspace = true }
 helio-presets = { workspace = true }
-pollster = "0.4"
+pollster = "1.0"
 wgpu = { workspace = true }

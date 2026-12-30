@@ -18,7 +18,7 @@ nebula-visibility = { path = "../nebula-visibility",  optional = true }
 nebula-nav        = { path = "../nebula-nav",         optional = true }
 
 [dev-dependencies]
-pollster = "0.3"
+pollster = "1.0"
 
 [features]
 default     = ["light", "ao", "probe", "audio", "visibility", "nav"]

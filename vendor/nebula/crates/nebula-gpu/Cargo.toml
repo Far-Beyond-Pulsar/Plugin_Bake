@@ -12,11 +12,11 @@ nebula-core  = { path = "../nebula-core" }
 wgpu         = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
 bytemuck     = { version = "1", features = ["derive"] }
 glam         = { version = "0.33", features = ["bytemuck", "serde"] }
-thiserror    = "1"
+thiserror    = "2.0"
 log          = "0.4"
 
 [dev-dependencies]
 nebula-core = { path = "../nebula-core" }
-pollster    = "0.3"
+pollster    = "1.0"
 bytemuck    = { version = "1", features = ["derive"] }
 wgpu        = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
