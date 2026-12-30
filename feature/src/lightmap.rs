@@ -6,7 +6,7 @@ use glam::{Vec2, Vec3};
 use helio_bake_api::LightmapRegion;
 use rayon::prelude::*;
 
-use crate::filter::{denoise, Halves, Pixel};
+use crate::filter::{denoise, luminance, Halves, Pixel};
 use crate::scene::{BakeSurface, SurfaceKey};
 
 /// Texels kept free round a region's charts, so what bilinear filtering reads
@@ -15,6 +15,11 @@ const BORDER: u32 = 1;
 /// How far from a triangle a texel may lie and still stand for it, in texels:
 /// every texel bilinear filtering reads inside a chart is one it covers.
 const REACH: f32 = 1.0;
+/// How far within the surface's edge a texel past it stands, in texels: on the
+/// very edge it would see past whatever the surface ends flush with.
+const WITHIN: f32 = 0.1;
+/// Light this many times the darkest beside a buried texel is another place's.
+const ELSEWHERE: f32 = 2.0;
 /// The largest side of one region.
 const MAX_REGION: u32 = 2048;
 /// The share of a surface's texels that may lie in two of its triangles: past
@@ -194,7 +199,8 @@ fn texels(surface: &BakeSurface, region: &Region) -> Option<Vec<Option<Texel>>> 
         let hi = t[0].max(t[1]).max(t[2]) + REACH + 0.5;
         for y in lo.y as u32..(hi.y.max(0.0) as u32 + 1).min(h) {
             for x in lo.x as u32..(hi.x.max(0.0) as u32 + 1).min(w) {
-                let (weights, distance) = nearest(t, Vec2::new(x as f32, y as f32) + 0.5);
+                let centre = Vec2::new(x as f32, y as f32) + 0.5;
+                let (mut weights, distance) = nearest(t, centre);
                 let at = (y * w + x) as usize;
                 // Well inside: a shared edge is no overlap.
                 if distance < -1e-3 {
@@ -204,6 +210,11 @@ fn texels(surface: &BakeSurface, region: &Region) -> Option<Vec<Option<Texel>>> 
                 }
                 if distance >= found[at].0 {
                     continue;
+                }
+                if distance > 0.0 {
+                    let edge: Vec2 = (0..3).map(|k| t[k] * weights[k]).sum();
+                    let inward = (edge - centre).normalize_or_zero();
+                    weights = nearest(t, edge + inward * WITHIN).0;
                 }
                 let blend = |of: &[[f32; 3]]| {
                     (0..3)
@@ -332,7 +343,7 @@ impl Atlas {
     }
 
     /// The atlas's image of `light` (one a texel; `None` where a texel lies
-    /// within something solid, which takes its neighbours'): the noise
+    /// within something solid, which takes its darker neighbours'): the noise
     /// filtered within each surface, and every region filled to its edges.
     pub fn image(&self, light: &[Option<Halves>]) -> Vec<Vec3> {
         let done: Vec<Vec<Vec3>> = self
@@ -351,8 +362,9 @@ impl Atlas {
                         })
                     })
                     .collect();
-                let filtered = denoise(&pixels, region.size, region.span);
-                fill(filtered, region.size)
+                let mut light = denoise(&pixels, region.size, region.span);
+                self.fill_buried(region, &mut light);
+                fill(light, region.size)
             })
             .collect();
         let mut image = vec![Vec3::ZERO; (self.size[0] * self.size[1]) as usize];
@@ -366,26 +378,73 @@ impl Atlas {
         }
         image
     }
+
+    /// Gives `region`'s texels within something solid, ring by ring, the
+    /// mean light of the darker ones beside them on the same surface. What a wall runs
+    /// into parts its two sides, and one of them may be a room and the other
+    /// the day: the texel between is read from both, and no light crosses.
+    fn fill_buried(&self, region: &Region, light: &mut [Option<Vec3>]) {
+        let place = |i: usize| region.map[i].map(|texel| self.texels[texel as usize].position);
+        let mut buried: Vec<usize> = (0..light.len())
+            .filter(|&i| light[i].is_none() && region.map[i].is_some())
+            .collect();
+        loop {
+            let found: Vec<(usize, Vec3)> = buried
+                .iter()
+                .filter_map(|&i| {
+                    let own = place(i)?;
+                    // Another chart's texels beside it are elsewhere.
+                    let near = |at: Vec3| at.distance(own) < region.span * 4.0;
+                    let beside: Vec<Vec3> = beside(i, region.size)
+                        .filter(|&j| place(j).is_some_and(near))
+                        .filter_map(|j| light[j])
+                        .collect();
+                    let darkest = beside.iter().copied().map(luminance).reduce(f32::min)?;
+                    let own = |light: &&Vec3| luminance(**light) <= darkest * ELSEWHERE;
+                    let (sum, count) = beside
+                        .iter()
+                        .filter(own)
+                        .fold((Vec3::ZERO, 0.0), |(sum, count), light| {
+                            (sum + *light, count + 1.0)
+                        });
+                    Some((i, sum / count))
+                })
+                .collect();
+            if found.is_empty() {
+                return;
+            }
+            for (i, own) in found {
+                light[i] = Some(own);
+            }
+            buried.retain(|&i| light[i].is_none());
+        }
+    }
+}
+
+/// The texels round texel `i` of a region.
+fn beside(i: usize, [w, h]: [u32; 2]) -> impl Iterator<Item = usize> {
+    let (w, h) = (i64::from(w), i64::from(h));
+    let (x, y) = (i as i64 % w, i as i64 / w);
+    (-1..=1)
+        .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
+        .filter(|at| *at != (0, 0))
+        .map(move |(dx, dy)| (x + dx, y + dy))
+        .filter(move |(x, y)| (0..w).contains(x) && (0..h).contains(y))
+        .map(move |(x, y)| (y * w + x) as usize)
 }
 
 /// Grows what a region holds over what it does not, ring by ring, each new
 /// texel the mean of its neighbours. A region that holds nothing stays dark.
-fn fill(mut texels: Vec<Option<Vec3>>, [w, h]: [u32; 2]) -> Vec<Vec3> {
+fn fill(mut texels: Vec<Option<Vec3>>, size: [u32; 2]) -> Vec<Vec3> {
     let mut empty: Vec<usize> = (0..texels.len()).filter(|&i| texels[i].is_none()).collect();
     while !empty.is_empty() {
         let grown: Vec<(usize, Option<Vec3>)> = empty
             .iter()
             .map(|&i| {
-                let (x, y) = ((i as u32 % w) as i64, (i as u32 / w) as i64);
                 let (mut sum, mut count) = (Vec3::ZERO, 0.0);
-                for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
-                    let (x, y) = (x + dx, y + dy);
-                    let within = x >= 0 && y >= 0 && x < i64::from(w) && y < i64::from(h);
-                    let beside = within.then(|| texels[(y * i64::from(w) + x) as usize]);
-                    if let Some(light) = beside.flatten() {
-                        sum += light;
-                        count += 1.0;
-                    }
+                for light in beside(i, size).filter_map(|j| texels[j]) {
+                    sum += light;
+                    count += 1.0;
                 }
                 (i, (count > 0.0).then(|| sum / count))
             })
@@ -495,5 +554,35 @@ mod tests {
         let (_, region) = atlas.regions()[0];
         let read = sample(&atlas, &image, &region, Vec2::new(0.95, 0.5));
         assert!(read.abs_diff_eq(Vec3::ONE, 1e-3), "{read}");
+    }
+
+    /// Two rooms a buried strip parts: the bright one's light stays its own.
+    #[test]
+    fn light_does_not_cross_a_buried_strip() {
+        let atlas = Atlas::lay_out(&[floor(1, 4.0, 0.0, 1.0)], 4.0, 1024);
+        let light: Vec<_> = atlas
+            .texels
+            .iter()
+            .map(|texel| match texel.position.x {
+                x if x < 2.0 => Some(Halves::even(Vec3::ZERO)),
+                x if x < 2.25 => None,
+                _ => Some(Halves::even(Vec3::ONE)),
+            })
+            .collect();
+        let image = atlas.image(&light);
+        let (_, region) = atlas.regions()[0];
+        let read = |x: f32| sample(&atlas, &image, &region, Vec2::new(x / 4.0, 0.5));
+        assert_eq!((read(1.99), read(2.5)), (Vec3::ZERO, Vec3::ONE));
+    }
+
+    /// No texel stands on the surface's very edge.
+    #[test]
+    fn texels_past_the_edge_stand_within_it() {
+        let atlas = Atlas::lay_out(&[floor(1, 4.0, 0.0, 1.0)], 4.0, 1024);
+        for texel in &atlas.texels {
+            for at in [texel.position.x, texel.position.z] {
+                assert!((0.03..=3.97).contains(&at), "{}", texel.position);
+            }
+        }
     }
 }

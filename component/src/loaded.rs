@@ -5,7 +5,6 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -33,17 +32,15 @@ pub fn of(world: &World) -> Option<&Arc<LevelBake>> {
     (light.asset == held.light_asset.trim()).then_some(&light.bake)
 }
 
-/// Bakes on their way from the disk, of every level.
-static READING: AtomicUsize = AtomicUsize::new(0);
-
 /// Whether a level still waits for its bake: a host that draws on demand draws
-/// on meanwhile.
+/// on meanwhile, so that the loader steps.
 pub fn is_settling(world: &World) -> bool {
-    READING.load(Ordering::Relaxed) > 0 || world.query::<&LayingOut>().next().is_some()
+    world.query::<&Settling>().next().is_some()
 }
 
-/// On a [`BakedLight`]'s instance while meshes wait for their layout.
-struct LayingOut;
+/// On the instance that names the bake, until the loader took it from the
+/// disk and every mesh has its layout.
+struct Settling;
 
 type Read = Result<LevelBake, String>;
 
@@ -62,7 +59,16 @@ impl BakedLightLoader {
 
     pub fn step(&mut self, world: &mut World) {
         self.load(world);
-        self.give(world);
+        let is_laying_out = self.give(world);
+        let Some((instance, _)) = crate::of(world) else {
+            return;
+        };
+        let is_settling = self.from.is_some() || is_laying_out;
+        if !is_settling {
+            world.remove::<Settling>(instance);
+        } else if world.get::<Settling>(instance).is_none() {
+            world.insert(instance, Settling);
+        }
     }
 
     fn load(&mut self, world: &mut World) {
@@ -77,11 +83,9 @@ impl BakedLightLoader {
                 && let Some(path) = self.asked.as_ref().and_then(|(_, at)| file::full_path(at))
             {
                 let (send, from) = channel();
-                READING.fetch_add(1, Ordering::Relaxed);
                 editor_task_queue::pools::spawn_background(move || {
                     // Nobody listens once the level is gone.
                     let _ = send.send(file::read(&path));
-                    READING.fetch_sub(1, Ordering::Relaxed);
                 });
                 self.from = Some(Mutex::new(from));
             }
@@ -108,8 +112,8 @@ impl BakedLightLoader {
     }
 
     /// Takes up another bake than the last, and gives the level what it has
-    /// for its captures and meshes.
-    fn give(&mut self, world: &mut World) {
+    /// for its captures and meshes. Whether meshes still wait for theirs.
+    fn give(&mut self, world: &mut World) -> bool {
         let bake = of(world).cloned();
         let known = self.given.as_ref().map(|given| &given.bake);
         let is_same = match (&bake, known) {
@@ -121,18 +125,10 @@ impl BakedLightLoader {
             self.given = bake.map(|bake| Given::new(bake, world));
         }
         give_layers(self.given.as_ref().map(|given| &given.layers), world);
-        let is_waiting = self.given.as_mut().is_some_and(|given| {
+        self.given.as_mut().is_some_and(|given| {
             given.lay_out(world);
             !given.waiting.is_empty()
-        });
-        let Some((instance, _)) = crate::of(world) else {
-            return;
-        };
-        if is_waiting && world.get::<LayingOut>(instance).is_none() {
-            world.insert(instance, LayingOut);
-        } else if !is_waiting {
-            world.remove::<LayingOut>(instance);
-        }
+        })
     }
 }
 

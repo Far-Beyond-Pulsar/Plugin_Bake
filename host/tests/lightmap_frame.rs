@@ -20,6 +20,17 @@ use helio_light_api::host_rows::LightComponent;
 const PAYLOAD_VIEW: u32 = 14;
 const WEIGHT_VIEW: u32 = 27;
 
+/// The floor, the ceiling and the four walls of a closed room, each a middle
+/// and a half extent; the walls reach to the ceiling's top.
+const SHELL: [(Vec3, Vec3); 6] = [
+    (Vec3::new(0.0, -0.25, 0.0), Vec3::new(5.0, 0.25, 5.0)),
+    (Vec3::new(0.0, 4.25, 0.0), Vec3::new(5.0, 0.25, 5.0)),
+    (Vec3::new(-5.25, 2.0, 0.0), Vec3::new(0.25, 2.5, 5.0)),
+    (Vec3::new(5.25, 2.0, 0.0), Vec3::new(0.25, 2.5, 5.0)),
+    (Vec3::new(0.0, 2.0, -5.25), Vec3::new(5.0, 2.5, 0.25)),
+    (Vec3::new(0.0, 2.0, 5.25), Vec3::new(5.0, 2.5, 0.25)),
+];
+
 /// A closed room (floor, ceiling, four walls) with a pillar and a point light.
 fn room(world: &mut pulsar_scenedb::World) {
     let light = world.spawn();
@@ -33,15 +44,8 @@ fn room(world: &mut pulsar_scenedb::World) {
             ..Default::default()
         })),
     );
-    for (centre, half) in [
-        (Vec3::new(0.0, -0.25, 0.0), Vec3::new(5.0, 0.25, 5.0)),
-        (Vec3::new(0.0, 4.25, 0.0), Vec3::new(5.0, 0.25, 5.0)),
-        (Vec3::new(-5.25, 2.0, 0.0), Vec3::new(0.25, 2.5, 5.0)),
-        (Vec3::new(5.25, 2.0, 0.0), Vec3::new(0.25, 2.5, 5.0)),
-        (Vec3::new(0.0, 2.0, -5.25), Vec3::new(5.0, 2.5, 0.25)),
-        (Vec3::new(0.0, 2.0, 5.25), Vec3::new(5.0, 2.5, 0.25)),
-        (Vec3::new(1.5, 1.0, -1.0), Vec3::new(0.4, 1.0, 0.4)),
-    ] {
+    let pillar = (Vec3::new(1.5, 1.0, -1.0), Vec3::new(0.4, 1.0, 0.4));
+    for (centre, half) in SHELL.into_iter().chain([pillar]) {
         spawn_box(world, centre, half);
     }
 }
@@ -69,8 +73,25 @@ fn full_weight_pixels(pixels: &[[u8; 4]]) -> usize {
     pixels.iter().filter(|p| p[0] > 200).count()
 }
 
+/// The sun, shining along `dir`.
+fn sun(world: &mut pulsar_scenedb::World, dir: Vec3) {
+    let sun = world.spawn();
+    let dir = dir.normalize();
+    world.insert(
+        sun,
+        LightComponent::from(helio_light_api::LightRow::from(helio_light_api::GpuLight {
+            direction_outer: [dir.x, dir.y, dir.z, 0.0],
+            color_intensity: [1.0, 1.0, 1.0, 10.0],
+            shadow_index: u32::MAX,
+            light_type: 0,
+            ..Default::default()
+        })),
+    );
+}
+
 /// The bake's settings: enough for eight-pixel blocks to be told apart.
 const QUALITY: BakeQuality = BakeQuality {
+    texels_per_metre: 3.0,
     paths_per_frame: 1 << 16,
     ..BakeQuality::PREVIEW
 };
@@ -220,4 +241,33 @@ fn the_lightmap_holds_the_light_that_is_there() {
         "of {}: {off:?}",
         shares.len()
     );
+}
+
+/// Walls that reach past a room's ceiling carry the daylight out there on the
+/// texels up there, and none of it into the room.
+#[test]
+fn a_shut_room_stays_dark_in_daylight() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut scene = scene_db(&device, &queue);
+    let world = &mut scene.world;
+    for (centre, half) in SHELL {
+        spawn_box(world, centre, half);
+    }
+    // A bright wall outside that looks down on the roof's rim.
+    for x in [-9.0, 9.0] {
+        spawn_box(world, Vec3::new(x, 6.0, 0.0), Vec3::new(0.25, 8.0, 12.0));
+    }
+    sun(world, Vec3::new(0.7, -0.5, -0.1));
+    let mut renderer = renderer(&device, &queue, &scene);
+    bake(&mut renderer, &scene);
+    frame(&device, &queue, &mut renderer, &mut scene, 0, &camera(), 4);
+    let light = indirect_diffuse(&renderer);
+    assert!(light.iter().all(|(_, weight)| *weight > 0.99));
+    let brightest = light
+        .iter()
+        .fold(0.0f32, |m, (l, _)| m.max(l.max_element()));
+    assert!(brightest < 1e-3, "{brightest}");
 }

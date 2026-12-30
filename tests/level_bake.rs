@@ -247,6 +247,21 @@ fn on<T: pulsar_scenedb::Component + Clone>(scene: &SharedScene, object: &str) -
     world.get::<T>(instance).unwrap().clone()
 }
 
+/// A host that draws on demand steps the loader only while the level settles:
+/// the level does, even once the file is read, until the loader took it.
+fn waits_until_the_loader_has_it(scene: &SharedScene) {
+    let mut loader = loaded::BakedLightLoader::default();
+    let world = &mut scene.write().world;
+    loader.step(world);
+    // Time enough to read the file between two frames.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let started = std::time::Instant::now();
+    while loaded::is_settling(world) && started.elapsed().as_secs() < 60 {
+        loader.step(world);
+    }
+    assert!(loaded::of(world).is_some(), "the level's bake stays unread");
+}
+
 #[test]
 fn a_level_keeps_the_light_baked_for_it() {
     let Some((device, queue)) = device() else {
@@ -293,6 +308,7 @@ fn a_level_keeps_the_light_baked_for_it() {
     assert_eq!(stopped, Ok(None));
 
     file::write(&project.join(LIGHT), &baked).unwrap();
+    waits_until_the_loader_has_it(&load(project, LIGHT));
     let scene = load(project, LIGHT);
     let lit = screen.play(&scene);
     assert_eq!(**loaded::of(&scene.read().world).expect("is loaded"), baked);

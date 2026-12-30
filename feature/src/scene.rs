@@ -71,7 +71,7 @@ impl BakeQuality {
         paths_per_texel: 64,
         cube_face: 64,
         paths_per_look: 64,
-        bounces: 4,
+        bounces: 8,
         paths_per_frame: 1 << 19,
     };
     /// To work with.
@@ -81,7 +81,6 @@ impl BakeQuality {
         paths_per_texel: 256,
         cube_face: 128,
         paths_per_look: 256,
-        bounces: 6,
         ..Self::PREVIEW
     };
     /// To ship.
@@ -90,7 +89,7 @@ impl BakeQuality {
         paths_per_texel: 1024,
         paths_per_look: 1024,
         cube_face: 256,
-        bounces: 10,
+        bounces: 12,
         ..Self::MEDIUM
     };
 
