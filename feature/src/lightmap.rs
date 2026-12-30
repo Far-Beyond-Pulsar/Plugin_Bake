@@ -111,13 +111,16 @@ pub(crate) fn shelves(sizes: &[[u32; 2]], width: u32) -> (Vec<[u32; 2]>, u32) {
 /// A region's size and texels a unit of UV.
 type Sized = ([u32; 2], f32);
 
+/// A surface's index, where its block stands in the atlas, and the block.
+type Placed = (usize, [u32; 2], Sized);
+
 /// Every extent's region at `texels_per_metre` placed in the squarest atlas
 /// of at most `max` a side, or `None` when it holds them not.
 fn pack(
     extents: &[(usize, Extent)],
     texels_per_metre: f32,
     max: u32,
-) -> Option<(Vec<(usize, [u32; 2], Sized)>, [u32; 2])> {
+) -> Option<(Vec<Placed>, [u32; 2])> {
     let mut sized: Vec<(usize, Sized)> = extents
         .iter()
         .map(|(surface, extent)| (*surface, region_size(extent, texels_per_metre)))

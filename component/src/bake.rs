@@ -204,6 +204,7 @@ impl Tracer {
                 far: 1000.0,
             },
             crop: None,
+            blend: Default::default(),
         };
         let mut drawn = Ok(());
         {

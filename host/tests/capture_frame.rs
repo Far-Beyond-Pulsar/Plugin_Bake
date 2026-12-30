@@ -95,7 +95,7 @@ fn a_mirror_shows_the_captures_cube_as_the_room_is() {
     let world = helio_bake_host::bake_scene_from_world(&scene.world);
     helio_bake_host::bake(&mut renderer, world, config).expect("bake the room");
 
-    let mut shown = |renderer: &mut helio::Renderer, scene: &mut _, view| {
+    let shown = |renderer: &mut helio::Renderer, scene: &mut _, view| {
         frame(&device, &queue, renderer, scene, view, &camera, 4)
     };
     let mirror: Vec<bool> = shown(&mut renderer, &mut scene, PAYLOAD_VIEW)

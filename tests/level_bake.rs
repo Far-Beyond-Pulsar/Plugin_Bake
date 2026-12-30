@@ -170,6 +170,7 @@ impl Screen {
                 far: 50.0,
             },
             crop: None,
+            blend: Default::default(),
         };
         let mut left = 8;
         for _ in 0..500 {
