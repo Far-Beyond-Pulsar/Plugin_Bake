@@ -20,10 +20,10 @@ pub enum BakeError {
     Io(#[from] std::io::Error),
 
     #[error("Cache serialization error: {0}")]
-    Serialize(#[from] Box<bincode::ErrorKind>),
+    Serialize(#[from] bincode::error::EncodeError),
 
     #[error("Cache deserialization error: {0}")]
-    Deserialize(Box<bincode::ErrorKind>),
+    Deserialize(bincode::error::DecodeError),
 }
 
 // ── Public entry point ─────────────────────────────────────────────────────────
