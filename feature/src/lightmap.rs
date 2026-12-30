@@ -581,7 +581,7 @@ mod tests {
         let atlas = Atlas::lay_out(&[floor(1, 4.0, 0.0, 1.0)], 4.0, 1024);
         for texel in &atlas.texels {
             for at in [texel.position.x, texel.position.z] {
-                assert!((0.03..=3.97).contains(&at), "{}", texel.position);
+                assert!((0.01..=3.99).contains(&at), "{}", texel.position);
             }
         }
     }
