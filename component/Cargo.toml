@@ -22,7 +22,6 @@ gpu = [
     "dep:engine_state",
     "dep:editor_task_queue",
     "dep:profiling",
-    "dep:parking_lot",
     "dep:twox-hash",
     "dep:rayon",
     "dep:bincode",
@@ -30,7 +29,7 @@ gpu = [
     "dep:bytemuck",
 ]
 # The asset picker of the bake's path.
-editor = ["gpu", "dep:ui_common", "dep:gpui-ce", "pulsar_reflection/prims-gpui"]
+editor = ["gpu", "pulsar_reflection/prims-gpui"]
 
 [dependencies]
 engine_class_derive = { workspace = true }
@@ -57,15 +56,12 @@ engine_fs = { workspace = true, optional = true }
 engine_state = { workspace = true, optional = true }
 editor_task_queue = { workspace = true, optional = true }
 profiling = { workspace = true, optional = true }
-parking_lot = { workspace = true, optional = true }
 rayon = { workspace = true, optional = true }
 twox-hash = { workspace = true, features = ["xxhash3_64", "xxhash3_128"], optional = true }
 # The file's bytes.
 bincode = { version = "2", features = ["serde"], optional = true }
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode"], optional = true }
 bytemuck = { workspace = true, optional = true }
-ui_common = { workspace = true, optional = true }
-gpui-ce = { workspace = true, optional = true }
 
 [lints]
 workspace = true

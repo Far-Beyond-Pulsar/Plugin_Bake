@@ -7,7 +7,6 @@ description = "Baked lighting (pulsar.bake): the level editor's Lighting mode, i
 
 [dependencies]
 bake_component = { workspace = true, features = ["editor"] }
-helio-bake = { workspace = true }
 ui_level_editor = { workspace = true }
 ui = { workspace = true }
 ui_common = { workspace = true }
@@ -15,7 +14,6 @@ gpui-ce = { workspace = true }
 rust-i18n = { workspace = true }
 engine_backend = { workspace = true }
 editor_task_queue = { workspace = true }
-pulsar_scene_model = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
 tool_registry = { workspace = true }
