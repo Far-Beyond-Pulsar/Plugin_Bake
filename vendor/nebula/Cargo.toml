@@ -48,11 +48,11 @@ zstd       = "0.13"
 
 # ── Async + threading ─────────────────────────────────────────────────────────
 async-trait = "0.1"
-pollster    = "0.3"
+pollster    = "1.0"
 rayon       = "1"
 
 # ── Utilities ─────────────────────────────────────────────────────────────────
-thiserror = "1"
+thiserror = "2.0"
 log       = "0.4"
 bitflags  = "2"
 uuid      = { version = "1", features = ["v4", "serde"] }
