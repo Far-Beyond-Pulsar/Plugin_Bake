@@ -205,6 +205,7 @@ impl Tracer {
             },
             crop: None,
             blend: Default::default(),
+            cuts: 0,
         };
         let mut drawn = Ok(());
         {

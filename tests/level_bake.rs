@@ -171,6 +171,7 @@ impl Screen {
             },
             crop: None,
             blend: Default::default(),
+            cuts: 0,
         };
         let mut left = 8;
         for _ in 0..500 {

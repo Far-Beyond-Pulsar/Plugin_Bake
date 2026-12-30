@@ -33,6 +33,11 @@ const SHELL: [(Vec3, Vec3); 6] = [
 
 /// A closed room (floor, ceiling, four walls) with a pillar and a point light.
 fn room(world: &mut pulsar_scenedb::World) {
+    room_lit_by(world, helio_light_api::GpuLight::default());
+}
+
+/// The room, its lamp's other values `lamp`'s.
+fn room_lit_by(world: &mut pulsar_scenedb::World, lamp: helio_light_api::GpuLight) {
     let light = world.spawn();
     world.insert(
         light,
@@ -41,7 +46,7 @@ fn room(world: &mut pulsar_scenedb::World) {
             color_intensity: [1.0, 0.9, 0.8, 20.0],
             shadow_index: u32::MAX,
             light_type: 1,
-            ..Default::default()
+            ..lamp
         })),
     );
     let pillar = (Vec3::new(1.5, 1.0, -1.0), Vec3::new(0.4, 1.0, 0.4));
@@ -241,6 +246,32 @@ fn the_lightmap_holds_the_light_that_is_there() {
         "of {}: {off:?}",
         shares.len()
     );
+}
+
+/// A lamp authored to bounce a quarter gives the lightmap a quarter, of what
+/// is drawn from it and of what paths find of its shape.
+#[test]
+fn the_lightmap_takes_a_lights_indirect_intensity() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let baked = |indirect_intensity: f32| {
+        let mut scene = scene_db(&device, &queue);
+        let lamp = helio_light_api::GpuLight {
+            indirect_intensity,
+            shape: [0.0, 0.4, 0.0, 0.0],
+            ..Default::default()
+        };
+        room_lit_by(&mut scene.world, lamp);
+        let mut renderer = renderer(&device, &queue, &scene);
+        bake(&mut renderer, &scene);
+        frame(&device, &queue, &mut renderer, &mut scene, 0, &camera(), 4);
+        let light = indirect_diffuse(&renderer);
+        light.iter().map(|(light, _)| *light).sum::<Vec3>()
+    };
+    let share = baked(0.25) / baked(1.0);
+    assert!((share - 0.25).abs().max_element() < 0.005, "{share}");
 }
 
 /// Walls that reach past a room's ceiling carry the daylight out there on the
