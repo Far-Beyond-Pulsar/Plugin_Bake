@@ -48,6 +48,7 @@ mod lightmap;
 mod pvs;
 mod scene;
 mod store;
+mod unwrap;
 
 pub use config::{BakeConfig, BakeStore};
 pub use data::BakedData;
@@ -55,8 +56,10 @@ pub use feature::{BakeFeature, BakedLighting};
 pub use inject::{BakeInjectPass, InjectPorts};
 pub use irradiance::{BakedIrradiancePass, IrradiancePorts};
 pub use job::BakeJob;
+pub use lightmap::is_laid_out;
 pub use scene::{BakeCapture, BakeQuality, BakeScene, BakeSurface, SurfaceKey};
 pub use store::Bake;
+pub use unwrap::Layout;
 
 // The Nebula scene types a visibility bake's scene is made of.
 pub use nebula::core::scene::{BakeMesh, MaterialDesc as BakeMaterialDesc};

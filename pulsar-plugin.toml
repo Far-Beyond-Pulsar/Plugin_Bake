@@ -4,12 +4,16 @@
 # (`pulsar_plugins::installed!`).
 id = "pulsar.bake"
 name = "Baked Lighting"
-description = "Offline lightmaps (indirect light), reflection probes and visibility, rendered through the frame's contracts"
+description = "Light baked in the editor and kept with the level: lightmaps of what bounces, and the pictures reflection captures mirror"
 enabled_by_default = true
 provides = [
+    { id = "pulsar.bake.classes", kind = "class", members = ["BakedLightingComponent"], version = 1 },
     { id = "pulsar.bake.api", kind = "api", members = ["helio-bake-api"], version = 1 },
 ]
 requires = [
+    # The lights and reflection captures a level's bake is made of, and its meshes.
+    { id = "pulsar.lights.classes", optional = true },
+    { id = "pulsar.meshes.classes", optional = true },
     { id = "pulsar.lights.api", optional = true },
     { id = "pulsar.meshes.api", optional = true },
     { id = "pulsar.meshes.rows", optional = true },
@@ -21,5 +25,3 @@ requires = [
 # registers everything it contributes. A game links it without its `editor`
 # feature; the editor links it with.
 root = "bake_plugin"
-# It only draws: a game's dedicated server is built without it.
-client_only = true

@@ -90,7 +90,7 @@ fn region_size(extent: &Extent, texels_per_metre: f32) -> ([u32; 2], f32) {
 
 /// Shelves of `sizes` (in their order, tallest first) across `width`: each
 /// one's place, and the height they take.
-fn shelves(sizes: &[[u32; 2]], width: u32) -> (Vec<[u32; 2]>, u32) {
+pub(crate) fn shelves(sizes: &[[u32; 2]], width: u32) -> (Vec<[u32; 2]>, u32) {
     let (mut x, mut y, mut height) = (0, 0, 0);
     let places = sizes
         .iter()
@@ -145,7 +145,7 @@ fn pack(
 }
 
 /// The point of triangle `t` nearest `p`, as weights of its corners.
-fn nearest(t: [Vec2; 3], p: Vec2) -> (Vec3, f32) {
+pub(crate) fn nearest(t: [Vec2; 3], p: Vec2) -> (Vec3, f32) {
     let area = (t[1] - t[0]).perp_dot(t[2] - t[0]);
     let inside = Vec3::new(
         (t[2] - t[1]).perp_dot(p - t[1]) / area,
@@ -214,6 +214,26 @@ fn texels(surface: &BakeSurface, region: &Region) -> Option<Vec<Option<Texel>>> 
     }
     let tiled = twice as f32 > MAX_OVERLAP * covered as f32 && twice > 4;
     (!tiled).then(|| found.into_iter().map(|(_, texel)| texel).collect())
+}
+
+/// Whether `surface`'s UVs are a lightmap layout: every point of it has its own.
+pub fn is_laid_out(surface: &BakeSurface) -> bool {
+    /// Texels a side it is looked at with.
+    const LOOK: f32 = 64.0;
+    let Some(extent) = extent(surface) else {
+        return false;
+    };
+    let scale = LOOK / (extent.max - extent.min).max_element();
+    let region = Region {
+        key: surface.key,
+        at: [0; 2],
+        size: [LOOK as u32 + 2 * BORDER; 2],
+        scale,
+        from: extent.min,
+        span: extent.metres / scale,
+        map: Vec::new(),
+    };
+    texels(surface, &region).is_some()
 }
 
 impl Atlas {

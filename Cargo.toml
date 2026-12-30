@@ -1,31 +1,60 @@
 [package]
 name = "bake_plugin"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 publish = false
 description = "Baked lighting (`pulsar.bake`): the plugin's root crate, the one place it registers everything it contributes (runtime registrations always, the editor's with `editor`)"
 
 [features]
+default = ["gpu"]
+# What bakes and shows the light: a dedicated server is built without it.
+gpu = [
+    "dep:helio",
+    "dep:helio-bake",
+    "dep:helio-feature-api",
+    "bake_component/gpu",
+    "engine_backend/render",
+]
 # The plugin as a library of its own, loaded by the editor from plugins/editor:
 # cargo build -p <this package> --release --features dll
 dll = ["editor", "dep:plugin_editor_api", "plugin_editor_api/editor", "plugin_editor_api/shared-dylibs"]
-# Nothing yet: baking has no editor UI. Hosts turn it on with the rest of the
-# installed set's editor registrations.
-editor = []
+# The Lighting mode and the assistant's tools.
+editor = ["gpu", "bake_component/editor"]
 
 [dependencies]
 # The plugin library's editor plugin entry point (feature `dll`).
 plugin_editor_api = { workspace = true, optional = true }
 # The plugin gate and the registrations' collection.
 pulsar_plugins = { workspace = true }
+pulsar_world_registry = { workspace = true }
+pulsar_scenedb = { workspace = true }
+# What a level holds its bake with. A path dependency because the workspace
+# table cannot opt out of default features.
+bake_component = { path = "component", default-features = false }
 # The plugin's feature crate.
-helio-bake = { workspace = true }
-helio = { workspace = true }
-helio-feature-api = { workspace = true }
-# The engine seam the plugin registers into: the game's slim feature set (as
+helio-bake = { workspace = true, optional = true }
+helio = { workspace = true, optional = true }
+helio-feature-api = { workspace = true, optional = true }
+# The engine seams the plugin registers into: the game's slim feature set (as
 # pulsar_game), so linking the plugin pulls no editor features into a game
 # build.
-engine_backend = { path = "../../../crates/core/engine_backend", default-features = false, features = ["render"] }
+engine_backend = { path = "../../../crates/core/engine_backend", default-features = false }
+
+[dev-dependencies]
+# A game's level, drawn by what draws one (tests/level_bake.rs).
+default_pipelines_plugin = { workspace = true }
+lights_plugin = { workspace = true }
+materials_plugin = { workspace = true }
+meshes_plugin = { workspace = true }
+post_plugin = { workspace = true }
+engine_state = { workspace = true }
+engine_backend = { workspace = true }
+helio-core = { workspace = true }
+glam = { workspace = true }
+pollster = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+wgpu = { workspace = true }
 
 [lints]
 workspace = true

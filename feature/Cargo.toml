@@ -19,6 +19,8 @@ nebula = { path = "../vendor/nebula/crates/nebula", default-features = false, fe
 wgpu.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
 glam = { workspace = true }
+# Lightmap UVs as a mesh's vertices hold them.
+half = { workspace = true }
 # Waits for Nebula's async bake.
 pollster = "1.0"
 
