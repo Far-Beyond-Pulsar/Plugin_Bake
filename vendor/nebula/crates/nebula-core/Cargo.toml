@@ -15,7 +15,6 @@ serde        = { workspace = true }
 thiserror    = { workspace = true }
 async-trait  = { workspace = true }
 log          = { workspace = true }
-bitflags     = { workspace = true }
 uuid         = { workspace = true, features = ["serde"] }
 pollster     = { workspace = true }
 

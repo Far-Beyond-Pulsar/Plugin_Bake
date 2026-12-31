@@ -11,9 +11,6 @@ description = "Typed wgpu helpers: buffers, textures, compute pipelines, GPU→C
 nebula-core  = { path = "../nebula-core" }
 wgpu         = { workspace = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
 bytemuck     = { workspace = true }
-glam         = { workspace = true, features = ["serde"] }
-thiserror    = { workspace = true }
-log          = { workspace = true }
 
 [dev-dependencies]
 nebula-core = { path = "../nebula-core" }
