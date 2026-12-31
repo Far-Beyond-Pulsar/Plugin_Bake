@@ -379,8 +379,8 @@ fn grow_regions_and_trace(
     }
 
     contours_map
-        .into_iter()
-        .map(|(_, verts)| Contour { verts })
+        .into_values()
+        .map(|verts| Contour { verts })
         .collect()
 }
 

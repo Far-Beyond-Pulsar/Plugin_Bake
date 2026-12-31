@@ -159,7 +159,7 @@ fn blocks_sight(object_flags: u32, material_flags: u32) -> bool {
 pub fn bake_scene_from_world(world: &pulsar_scenedb::World) -> helio_bake::SceneGeometry {
     use helio_bake::{LightSource, LightSourceKind};
     use helio_light_api::host_rows::LightComponent;
-    use helio_light_api::{GpuLight, LightType};
+    use helio_light_api::LightType;
     use helio_mats::host_rows::MaterialComponent;
     use helio_mesh_api::MeshUpload;
 
@@ -198,7 +198,7 @@ pub fn bake_scene_from_world(world: &pulsar_scenedb::World) -> helio_bake::Scene
         scene.add_mesh(baked);
     }
     for (_, light) in world.query::<&LightComponent>() {
-        let light = GpuLight::from(helio_light_api::LightRow::from(*light));
+        let light = helio_light_api::LightRow::from(*light);
         if light.color_intensity[3] <= 0.0 {
             continue;
         }

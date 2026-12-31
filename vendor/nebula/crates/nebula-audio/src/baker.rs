@@ -378,13 +378,13 @@ fn bake_listener(
     rx.recv()
         .ok()
         .and_then(|r| r.ok())
-        .ok_or_else(|| NebulaError::ReadbackTimeout { ms: 10000 })?;
+        .ok_or(NebulaError::ReadbackTimeout { ms: 10000 })?;
 
     let raw = staging
         .slice(..)
         .get_mapped_range()
         .expect("Nebula audio readback buffer should be mapped");
-    let floats: &[f32] = bytemuck::cast_slice(&*raw);
+    let floats: &[f32] = bytemuck::cast_slice(&raw);
     // floats layout: [band0·sample0, band0·sample1, … band0·sampleN, band1·sample0, …]
     let bands: [Vec<f32>; FREQ_BAND_COUNT] = core::array::from_fn(|band| {
         let off = band * n_samples as usize;
