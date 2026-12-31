@@ -10,22 +10,22 @@ helio-bake-api = { workspace = true }
 helio-core = { workspace = true }
 helio-feature-api = { workspace = true }
 helio-frame-api = { workspace = true }
-uuid = { version = "1" }
+uuid = { workspace = true }
 # Nebula baker: the GPU bake passes live here.
 nebula = { path = "../vendor/nebula/crates/nebula", default-features = false, features = ["light", "probe", "visibility"] }
 
 # GPU
 wgpu.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
-half = { version = "2", features = ["bytemuck"] }
+half = { workspace = true, features = ["bytemuck"] }
 glam = { workspace = true }
 
 # Async runtime (blocking wrapper around Nebula's async bake API)
-pollster = "1.0"
+pollster = { workspace = true }
 
 # On-disk cache, keyed by a hash of its inputs.
 serde = { workspace = true, features = ["derive"] }
-bincode = { version = "2", features = ["serde"] }
+bincode = { workspace = true, features = ["default", "serde"] }
 twox-hash = { workspace = true, features = ["xxhash3_64"] }
 
 # Utilities
@@ -36,3 +36,6 @@ thiserror = { workspace = true }
 # Nebula enables UUID v4 generation, which uses getrandom 0.2. Select its
 # browser implementation explicitly for wasm32-unknown-unknown.
 getrandom = { version = "0.2", features = ["js"] }
+
+[lints]
+workspace = true

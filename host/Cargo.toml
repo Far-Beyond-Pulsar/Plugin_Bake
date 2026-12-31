@@ -18,7 +18,7 @@ helio-mats = { workspace = true, features = ["host-rows"] }
 helio-mesh-api = { workspace = true, features = ["host-rows"] }
 log = { workspace = true }
 pulsar_scenedb = { workspace = true }
-uuid = { version = "1" }
+uuid = { workspace = true }
 
 [dev-dependencies]
 bytemuck = { workspace = true }
@@ -26,5 +26,8 @@ helio-components = { workspace = true }
 helio-core = { workspace = true }
 helio-mesh-host = { workspace = true }
 helio-presets = { workspace = true }
-pollster = "1.0"
+pollster = { workspace = true }
 wgpu = { workspace = true }
+
+[lints]
+workspace = true
