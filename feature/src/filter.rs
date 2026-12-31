@@ -51,6 +51,11 @@ const SIGMAS: f32 = 3.0;
 /// How far over what both halves of the pixels round it agree on a pixel's
 /// light may lie; what is over it is rare.
 const COMMON: f32 = 3.0;
+/// The share one pixel's rare light may add to the light it is spread over, and
+/// the most pixels it is spread over. The rest is dropped: a path that finds
+/// more has found what no number of paths here settles, and would colour them.
+const KEPT: f32 = 0.1;
+const SPREAD: usize = 1 << (2 * RARE_PASSES);
 const KERNEL: [f32; 3] = [3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0];
 
 /// A region's pixels in rows, `None` where there is nothing.
@@ -133,7 +138,21 @@ fn part(grid: &Grid) -> Vec<Option<(Halves, Rare)>> {
 /// Spreads the rare light over the surface, though not between places lit as
 /// unlike as a room and the day outside.
 fn spread(grid: &Grid, rare: &[Option<Rare>]) -> Vec<Option<Vec3>> {
-    let mut held: Vec<Option<Vec3>> = rare.iter().map(|rare| Some((*rare)?.light)).collect();
+    let levels = rare.iter().flatten().map(|rare| rare.level).sum::<f32>();
+    let count = rare.iter().flatten().count();
+    let level = levels / count.max(1) as f32;
+    let kept = KEPT * count.min(SPREAD) as f32;
+    let mut held: Vec<Option<Vec3>> = rare
+        .iter()
+        .map(|rare| {
+            let Rare {
+                light: own,
+                level: beside,
+            } = (*rare)?;
+            let most = kept * beside.max(level);
+            Some(own * (most / luminance(own).max(1e-30)).min(1.0))
+        })
+        .collect();
     if held.iter().flatten().all(|light| *light == Vec3::ZERO) {
         return held;
     }

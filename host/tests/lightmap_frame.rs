@@ -274,6 +274,63 @@ fn the_lightmap_takes_a_lights_indirect_intensity() {
     assert!((share - 0.25).abs().max_element() < 0.005, "{share}");
 }
 
+/// Sunlight through a window on polished metal: few paths find its reflections,
+/// and a bake of few paths is as smooth and as bright as one of many.
+#[test]
+fn what_metal_reflects_leaves_no_blotches() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let baked = |paths_per_texel: u32| {
+        let mut scene = scene_db(&device, &queue);
+        let world = &mut scene.world;
+        // All of the shell but the wall behind the camera's right, and that
+        // wall round a window.
+        for (at, (centre, half)) in SHELL.into_iter().enumerate() {
+            if at != 3 {
+                spawn_box(world, centre, half);
+            }
+        }
+        for (centre, half) in [
+            (Vec3::new(5.25, 0.25, 0.0), Vec3::new(0.25, 0.75, 5.0)),
+            (Vec3::new(5.25, 3.75, 0.0), Vec3::new(0.25, 0.75, 5.0)),
+            (Vec3::new(5.25, 2.0, -3.0), Vec3::new(0.25, 1.0, 2.0)),
+            (Vec3::new(5.25, 2.0, 3.0), Vec3::new(0.25, 1.0, 2.0)),
+        ] {
+            spawn_box(world, centre, half);
+        }
+        let polished =
+            helio_mats::MaterialRow::new([0.95, 0.93, 0.9, 1.0], 0.05, 1.0, [0.0; 3], 0.0);
+        let (centre, half) = (Vec3::new(1.5, 1.0, 0.0), Vec3::new(0.8, 1.0, 0.8));
+        spawn_box_of(world, centre, half, polished, 0);
+        sun(world, Vec3::new(-0.8, -0.35, 0.1));
+        let mut renderer = renderer(&device, &queue, &scene);
+        let quality = BakeQuality {
+            paths_per_texel,
+            ..QUALITY
+        };
+        let world = helio_bake_host::bake_scene_from_world(&scene.world);
+        let config = BakeConfig::new("lightmap_frame", quality);
+        helio_bake_host::bake(&mut renderer, world, config).expect("bake the room");
+        frame(&device, &queue, &mut renderer, &mut scene, 0, &camera(), 4);
+        let light = indirect_diffuse(&renderer);
+        light.iter().map(|(light, _)| *light).collect::<Vec<_>>()
+    };
+    let (few, many) = (baked(256), baked(1024));
+    let mean = |of: &[Vec3]| of.iter().sum::<Vec3>().element_sum() / of.len() as f32;
+    let share = mean(&few) / mean(&many);
+    let (few, many) = (blocks(&few), blocks(&many));
+    let mut off: Vec<f32> = few
+        .iter()
+        .zip(&many)
+        .map(|(few, many)| (*few / *many - 1.0).abs().max_element())
+        .collect();
+    off.sort_by(f32::total_cmp);
+    assert!((share - 1.0).abs() < 0.05, "{share}");
+    assert!(off[off.len() * 9 / 10] < 0.25, "{off:?}");
+}
+
 /// Walls that reach past a room's ceiling carry the daylight out there on the
 /// texels up there, and none of it into the room.
 #[test]
