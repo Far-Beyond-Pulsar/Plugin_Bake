@@ -18,7 +18,7 @@ nebula-visibility = { path = "../nebula-visibility",  optional = true }
 nebula-nav        = { path = "../nebula-nav",         optional = true }
 
 [dev-dependencies]
-pollster = "1.0"
+pollster = { workspace = true }
 
 [features]
 default     = ["light", "ao", "probe", "audio", "visibility", "nav"]
@@ -28,3 +28,6 @@ probe       = ["dep:nebula-probe"]
 audio       = ["dep:nebula-audio"]
 visibility  = ["dep:nebula-visibility"]
 nav         = ["dep:nebula-nav"]
+
+[lints]
+workspace = true

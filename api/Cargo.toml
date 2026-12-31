@@ -11,4 +11,7 @@ helio-core = { workspace = true }
 helio-frame-api = { workspace = true }
 
 [dev-dependencies]
-naga = { version = "31", features = ["wgsl-in"] }
+naga = { workspace = true, features = ["wgsl-in"] }
+
+[lints]
+workspace = true

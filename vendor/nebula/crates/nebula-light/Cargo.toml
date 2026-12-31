@@ -11,18 +11,17 @@ description = "GPU-accelerated lightmap baking (direct + multi-bounce GI, area l
 nebula-core      = { path = "../nebula-core" }
 nebula-gpu       = { path = "../nebula-gpu" }
 nebula-serialize = { path = "../nebula-serialize" }
-wgpu             = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
-glam             = { version = "0.33", features = ["bytemuck", "serde"] }
-bytemuck         = { version = "1", features = ["derive"] }
-serde            = { version = "1", features = ["derive"] }
-thiserror        = "2.0"
-log              = "0.4"
-uuid             = { version = "1", features = ["v4", "serde"] }
-serde_json       = "1"
-async-trait      = "0.1"
-rayon            = "1"
+wgpu             = { workspace = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
+bytemuck         = { workspace = true }
+serde            = { workspace = true }
+uuid             = { workspace = true, features = ["serde"] }
+serde_json       = { workspace = true }
+async-trait      = { workspace = true }
 
 [dev-dependencies]
-pollster   = "1.0"
-serde_json = "1"
-uuid       = { version = "1", features = ["v4", "serde"] }
+pollster   = { workspace = true }
+serde_json = { workspace = true }
+uuid       = { workspace = true, features = ["serde"] }
+
+[lints]
+workspace = true

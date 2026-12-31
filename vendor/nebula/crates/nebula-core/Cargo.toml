@@ -8,13 +8,15 @@ repository  = "https://github.com/Far-Beyond-Pulsar/Nebula"
 description = "Core traits, types, and GPU bake context for the Nebula baking framework"
 
 [dependencies]
-wgpu         = { version = "31", default-features = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
-glam         = { version = "0.33", features = ["bytemuck", "serde"] }
-bytemuck     = { version = "1", features = ["derive"] }
-serde        = { version = "1", features = ["derive"] }
-thiserror    = "2.0"
-async-trait  = "0.1"
-log          = "0.4"
-bitflags     = "2"
-uuid         = { version = "1", features = ["v4", "serde"] }
-pollster     = "1.0"
+wgpu         = { workspace = true, features = ["vulkan", "metal", "dx12", "gles", "webgpu", "wgsl"] }
+glam         = { workspace = true, features = ["serde"] }
+bytemuck     = { workspace = true }
+serde        = { workspace = true }
+thiserror    = { workspace = true }
+async-trait  = { workspace = true }
+log          = { workspace = true }
+uuid         = { workspace = true, features = ["serde"] }
+pollster     = { workspace = true }
+
+[lints]
+workspace = true
