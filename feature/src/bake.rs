@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use glam::Vec3;
-use nebula::prelude::{BakeContext, BakePass, NullReporter, SceneGeometry};
+use pulsar_nebula::bakers::prelude::{BakeContext, BakePass, NullReporter, SceneGeometry};
+use pulsar_nebula::proto::{BuildId, JobSpec, LaneKind, Step};
+use pulsar_nebula::{Build, Status};
 
 use crate::cache::{
     input_key, BakeCache, CachedAtlasRegion, CachedLightmap, CachedProbes, CachedPvs,
@@ -13,8 +15,11 @@ use crate::data::BakedData;
 
 #[derive(Debug, thiserror::Error)]
 pub enum BakeError {
+    #[error("Nebula could not run the bake: {0}")]
+    Build(String),
+
     #[error("Nebula bake error: {0}")]
-    Nebula(#[from] nebula::prelude::NebulaError),
+    Nebula(#[from] pulsar_nebula::bakers::prelude::NebulaError),
 
     #[error("Bake store error: {0}")]
     Io(#[from] std::io::Error),
@@ -24,6 +29,31 @@ pub enum BakeError {
 
     #[error("Cache deserialization error: {0}")]
     Deserialize(bincode::error::DecodeError),
+}
+
+/// Add one pass to `build`, as a GPU job. Its error is kept in `error`, so
+/// that the caller gets it as it was.
+fn add_pass<'a>(
+    build: &mut Build<'a>,
+    pass: &str,
+    kind: &str,
+    scene: &str,
+    error: &'a mut Option<BakeError>,
+    bake: impl FnOnce() -> Result<(), BakeError> + Send + 'a,
+) -> Result<(), BakeError> {
+    let spec = JobSpec::new(format!("{pass}: {scene}"), kind, LaneKind::Gpu);
+    build
+        .job(spec, move |job| {
+            job.step(Step::Run);
+            bake().map_err(|e| {
+                let why = e.to_string();
+                *error = Some(e);
+                why
+            })?;
+            Ok(Status::Done)
+        })
+        .map(|_| ())
+        .map_err(|e| BakeError::Build(e.to_string()))
 }
 
 // ── Public entry point ─────────────────────────────────────────────────────────
@@ -39,8 +69,10 @@ struct Keys {
 /// Direct light stays the lights' own at runtime (dynamic, shadowed by the
 /// shadow maps); the lightmap adds what bounces, through the frame's
 /// indirect diffuse. Baking direct light too would count it twice.
-fn indirect_only(config: &nebula::light::LightmapConfig) -> nebula::light::LightmapConfig {
-    nebula::light::LightmapConfig {
+fn indirect_only(
+    config: &pulsar_nebula::bakers::light::LightmapConfig,
+) -> pulsar_nebula::bakers::light::LightmapConfig {
+    pulsar_nebula::bakers::light::LightmapConfig {
         direct: false,
         ..config.clone()
     }
@@ -119,132 +151,181 @@ pub fn run_bake_blocking(
             need_pvs
         );
 
-        pollster::block_on(async {
-            let adapter = helio_device.adapter_info();
-            let ctx = BakeContext::from_wgpu(
-                helio_device.clone(),
-                helio_queue.clone(),
-                adapter.name,
-                adapter.vendor,
-                helio_device.limits(),
-            );
+        let adapter = helio_device.adapter_info();
+        let ctx = BakeContext::from_wgpu(
+            helio_device.clone(),
+            helio_queue.clone(),
+            adapter.name,
+            adapter.vendor,
+            helio_device.limits(),
+        );
+        // One Nebula job per pass that has to run, each taking the GPU lane,
+        // so that bakes from different places queue instead of sharing the
+        // card.
+        let (mut lm_error, mut probe_error, mut pvs_error) = (None, None, None);
+        let mut build = Build::new(BuildId::new());
 
-            // Lightmap
-            if let (true, Some(lm_cfg)) = (need_lm, lightmap_config.as_ref()) {
-                log::info!(
-                    "[helio-bake] Baking indirect lightmap ({}×{}, {}spp, {} bounces)…",
-                    lm_cfg.resolution,
-                    lm_cfg.resolution,
-                    lm_cfg.samples_per_texel,
-                    lm_cfg.bounce_count
-                );
-                let out = nebula::light::LightmapBaker
-                    .execute(scene, lm_cfg, &ctx, &NullReporter)
-                    .await?;
-                let regions: Vec<CachedAtlasRegion> = out
-                    .atlas_regions
-                    .iter()
-                    .map(|r| {
-                        let bytes = r.mesh_id.as_bytes();
-                        let row = u64::from_le_bytes(bytes[..8].try_into().unwrap());
-                        let tag = u64::from_le_bytes(bytes[8..].try_into().unwrap());
-                        CachedAtlasRegion {
-                            mesh_id: [row, tag],
-                            uv_offset: r.uv_offset,
-                            uv_scale: r.uv_scale,
-                        }
+        if let (true, Some(lm_cfg)) = (need_lm, lightmap_config.as_ref()) {
+            let (ctx, cache, lm, error) = (&ctx, &cache, &mut lm, &mut lm_error);
+            let key = keys.lightmap;
+            add_pass(
+                &mut build,
+                "Lightmap",
+                "bake.lightmap",
+                &config.scene_name,
+                error,
+                move || {
+                    pollster::block_on(async move {
+                        log::info!(
+                            "[helio-bake] Baking indirect lightmap ({}×{}, {}spp, {} bounces)…",
+                            lm_cfg.resolution,
+                            lm_cfg.resolution,
+                            lm_cfg.samples_per_texel,
+                            lm_cfg.bounce_count
+                        );
+                        let out = pulsar_nebula::bakers::light::LightmapBaker
+                            .execute(scene, lm_cfg, ctx, &NullReporter)
+                            .await?;
+                        let regions: Vec<CachedAtlasRegion> = out
+                            .atlas_regions
+                            .iter()
+                            .map(|r| {
+                                let bytes = r.mesh_id.as_bytes();
+                                let row = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+                                let tag = u64::from_le_bytes(bytes[8..].try_into().unwrap());
+                                CachedAtlasRegion {
+                                    mesh_id: [row, tag],
+                                    uv_offset: r.uv_offset,
+                                    uv_scale: r.uv_scale,
+                                }
+                            })
+                            .collect();
+                        let cached = CachedLightmap {
+                            width: out.width,
+                            height: out.height,
+                            channels: out.channels,
+                            is_f32: out.is_f32,
+                            texels: out.texels,
+                            atlas_regions: regions,
+                        };
+                        cache.save_lightmap(key, &cached)?;
+                        *lm = Some(cached);
+                        log::info!("[helio-bake] Lightmap bake complete.");
+                        Ok(())
                     })
-                    .collect();
-                let cached = CachedLightmap {
-                    width: out.width,
-                    height: out.height,
-                    channels: out.channels,
-                    is_f32: out.is_f32,
-                    texels: out.texels,
-                    atlas_regions: regions,
-                };
-                cache.save_lightmap(keys.lightmap, &cached)?;
-                lm = Some(cached);
-                log::info!("[helio-bake] Lightmap bake complete.");
-            }
+                },
+            )?;
+        }
 
-            // Probes
-            if need_probes {
-                let spec = config.probes.as_ref().unwrap();
-                log::info!(
-                    "[helio-bake] Baking {} probe(s) ({}px faces, {} mips)…",
-                    spec.positions.len(),
-                    spec.config.face_resolution,
-                    spec.config.specular_mip_levels
-                );
+        if need_probes {
+            let (ctx, cache, probes, error) = (&ctx, &cache, &mut probes, &mut probe_error);
+            let key = keys.probes;
+            add_pass(
+                &mut build,
+                "Probes",
+                "bake.probes",
+                &config.scene_name,
+                error,
+                move || {
+                    pollster::block_on(async move {
+                        let spec = config.probes.as_ref().unwrap();
+                        log::info!(
+                            "[helio-bake] Baking {} probe(s) ({}px faces, {} mips)…",
+                            spec.positions.len(),
+                            spec.config.face_resolution,
+                            spec.config.specular_mip_levels
+                        );
 
-                let mut all_face_data: Vec<u8> = Vec::new();
-                let mut bytes_per_probe = 0usize;
-                // Metadata extracted from the first probe result; fall back to config values.
-                let mut face_resolution = spec.config.face_resolution;
-                let mut mip_levels = spec.config.specular_mip_levels;
-                let mut is_rgbe = false;
+                        let mut all_face_data: Vec<u8> = Vec::new();
+                        let mut bytes_per_probe = 0usize;
+                        // Metadata extracted from the first probe result; fall back to config values.
+                        let mut face_resolution = spec.config.face_resolution;
+                        let mut mip_levels = spec.config.specular_mip_levels;
+                        let mut is_rgbe = false;
 
-                for (i, pos) in spec.positions.iter().enumerate() {
-                    let pos_v = Vec3::from(*pos);
-                    let (refl, _irradiance) = nebula::probe::ProbeBaker::bake_at(
-                        pos_v,
-                        scene,
-                        &spec.config,
-                        &ctx,
-                        &NullReporter,
-                    )
-                    .await?;
+                        for (i, pos) in spec.positions.iter().enumerate() {
+                            let pos_v = Vec3::from(*pos);
+                            let (refl, _irradiance) =
+                                pulsar_nebula::bakers::probe::ProbeBaker::bake_at(
+                                    pos_v,
+                                    scene,
+                                    &spec.config,
+                                    ctx,
+                                    &NullReporter,
+                                )
+                                .await?;
 
-                    if i == 0 {
-                        bytes_per_probe = refl.face_data.len();
-                        face_resolution = refl.face_resolution;
-                        mip_levels = refl.mip_levels;
-                        is_rgbe = refl.is_rgbe;
-                    }
-                    all_face_data.extend_from_slice(&refl.face_data);
-                }
+                            if i == 0 {
+                                bytes_per_probe = refl.face_data.len();
+                                face_resolution = refl.face_resolution;
+                                mip_levels = refl.mip_levels;
+                                is_rgbe = refl.is_rgbe;
+                            }
+                            all_face_data.extend_from_slice(&refl.face_data);
+                        }
 
-                let cached = CachedProbes {
-                    face_resolution,
-                    mip_levels,
-                    is_rgbe,
-                    face_data: all_face_data,
-                    bytes_per_probe,
-                    positions: spec.positions.clone(),
-                };
-                cache.save_probes(keys.probes, &cached)?;
-                probes = Some(cached);
-                log::info!("[helio-bake] Probe bake complete.");
-            }
+                        let cached = CachedProbes {
+                            face_resolution,
+                            mip_levels,
+                            is_rgbe,
+                            face_data: all_face_data,
+                            bytes_per_probe,
+                            positions: spec.positions.clone(),
+                        };
+                        cache.save_probes(key, &cached)?;
+                        *probes = Some(cached);
+                        log::info!("[helio-bake] Probe bake complete.");
+                        Ok(())
+                    })
+                },
+            )?;
+        }
 
-            // PVS
-            if need_pvs {
-                let pvs_cfg = config.pvs.as_ref().unwrap();
-                log::info!(
-                    "[helio-bake] Baking PVS (cell_size={}, ray_budget={})…",
-                    pvs_cfg.cell_size,
-                    pvs_cfg.ray_budget
-                );
-                let out = nebula::visibility::PvsBaker
-                    .execute(scene, pvs_cfg, &ctx, &NullReporter)
-                    .await?;
-                let cached = CachedPvs {
-                    world_min: out.world_min,
-                    world_max: out.world_max,
-                    grid_dims: out.grid_dims,
-                    cell_size: out.cell_size,
-                    cell_count: out.cell_count,
-                    words_per_cell: out.words_per_cell,
-                    bits: out.bits,
-                };
-                cache.save_pvs(keys.pvs, &cached)?;
-                pvs = Some(cached);
-                log::info!("[helio-bake] PVS bake complete.");
-            }
+        if need_pvs {
+            let (ctx, cache, pvs, error) = (&ctx, &cache, &mut pvs, &mut pvs_error);
+            let key = keys.pvs;
+            add_pass(
+                &mut build,
+                "Visibility",
+                "bake.visibility",
+                &config.scene_name,
+                error,
+                move || {
+                    pollster::block_on(async move {
+                        let pvs_cfg = config.pvs.as_ref().unwrap();
+                        log::info!(
+                            "[helio-bake] Baking PVS (cell_size={}, ray_budget={})…",
+                            pvs_cfg.cell_size,
+                            pvs_cfg.ray_budget
+                        );
+                        let out = pulsar_nebula::bakers::visibility::PvsBaker
+                            .execute(scene, pvs_cfg, ctx, &NullReporter)
+                            .await?;
+                        let cached = CachedPvs {
+                            world_min: out.world_min,
+                            world_max: out.world_max,
+                            grid_dims: out.grid_dims,
+                            cell_size: out.cell_size,
+                            cell_count: out.cell_count,
+                            words_per_cell: out.words_per_cell,
+                            bits: out.bits,
+                        };
+                        cache.save_pvs(key, &cached)?;
+                        *pvs = Some(cached);
+                        log::info!("[helio-bake] PVS bake complete.");
+                        Ok(())
+                    })
+                },
+            )?;
+        }
 
-            Ok::<(), BakeError>(())
-        })?;
+        let report = pulsar_nebula::local().run(build);
+        if let Some(error) = lm_error.or(probe_error).or(pvs_error) {
+            return Err(error);
+        }
+        if !report.succeeded() {
+            return Err(BakeError::Build(format!("{:?}", report.outcomes)));
+        }
     } else {
         log::info!(
             "[helio-bake] All passes for '{}' loaded from cache.",

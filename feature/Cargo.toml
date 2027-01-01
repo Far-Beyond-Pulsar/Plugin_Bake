@@ -11,8 +11,8 @@ helio-core = { workspace = true }
 helio-feature-api = { workspace = true }
 helio-frame-api = { workspace = true }
 uuid = { workspace = true }
-# Nebula baker: the GPU bake passes live here.
-nebula = { path = "../vendor/nebula/crates/nebula", default-features = false, features = ["light", "probe", "visibility"] }
+# Nebula: the bakers, and the build they run as.
+pulsar_nebula = { workspace = true, features = ["bake"] }
 
 # GPU
 wgpu.workspace = true

@@ -41,13 +41,13 @@ pub use inject::{BakeInjectPass, InjectPorts};
 pub use irradiance::{BakedIrradiancePass, IrradiancePorts};
 
 // Re-export the Nebula scene types users need to build a bake's scene.
-pub use nebula::core::scene::{
+pub use pulsar_nebula::bakers::core::scene::{
     BakeMesh, LightSource, LightSourceKind, MaterialDesc as BakeMaterialDesc,
 };
-pub use nebula::light::LightmapConfig;
-pub use nebula::prelude::{BakeContext, NullReporter, SceneGeometry};
-pub use nebula::probe::ProbeConfig;
-pub use nebula::visibility::PvsConfig;
+pub use pulsar_nebula::bakers::light::LightmapConfig;
+pub use pulsar_nebula::bakers::prelude::{BakeContext, NullReporter, SceneGeometry};
+pub use pulsar_nebula::bakers::probe::ProbeConfig;
+pub use pulsar_nebula::bakers::visibility::PvsConfig;
 
 /// The id a baked mesh carries: its object's `static_objects` row (the
 /// object entity's index) in bytes 0..8 and the tag 1 in bytes 8..16, both
