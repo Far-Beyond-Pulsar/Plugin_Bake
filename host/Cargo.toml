@@ -23,15 +23,18 @@ helio-pass-reference = { workspace = true }
 log = { workspace = true }
 pulsar_scenedb = { workspace = true }
 twox-hash = { workspace = true, features = ["xxhash3_64"] }
-uuid = { version = "1" }
+uuid = { workspace = true }
 wgpu = { workspace = true }
 
 [dev-dependencies]
-half = { version = "2", features = ["bytemuck"] }
+half = { workspace = true, features = ["bytemuck"] }
 helio-components = { workspace = true }
 helio-core = { workspace = true }
 helio-frame-api = { workspace = true }
 helio-light-host = { workspace = true }
 helio-pass-deferred-light = { workspace = true }
 helio-presets = { workspace = true }
-pollster = "1.0"
+pollster = { workspace = true }
+
+[lints]
+workspace = true

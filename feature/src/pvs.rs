@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use helio_bake_api::BakedPvsData;
-use nebula::prelude::{BakeContext, BakePass, NullReporter, SceneGeometry};
-use nebula::visibility::{PvsBaker, PvsConfig};
+use pulsar_nebula::bakers::prelude::{BakeContext, BakePass, NullReporter, SceneGeometry};
+use pulsar_nebula::bakers::visibility::{PvsBaker, PvsConfig};
+use pulsar_nebula::proto::{BuildId, JobSpec, LaneKind, Step};
+use pulsar_nebula::{Build, Status};
 use serde::{Deserialize, Serialize};
 
 /// [`BakedPvsData`] as a bake keeps it.
@@ -20,7 +22,9 @@ pub(crate) struct Pvs {
 }
 
 impl Pvs {
-    /// Bakes `scene`'s, waiting for the GPU.
+    /// Bakes `scene`'s, waiting for the GPU. It runs as a Nebula job on the
+    /// GPU lane, so that bakes from different places queue instead of sharing
+    /// the card.
     pub fn bake(
         device: &Arc<wgpu::Device>,
         queue: &Arc<wgpu::Queue>,
@@ -35,8 +39,36 @@ impl Pvs {
             adapter.vendor,
             device.limits(),
         );
-        let baked = pollster::block_on(PvsBaker.execute(scene, config, &context, &NullReporter))
-            .map_err(|error| error.to_string())?;
+        let (mut baked, mut failed) = (None, None);
+        let mut build = Build::new(BuildId::new());
+        let spec = JobSpec::new("Visibility", "bake.visibility", LaneKind::Gpu);
+        let (out, error, context) = (&mut baked, &mut failed, &context);
+        build
+            .job(spec, move |job| {
+                job.step(Step::Run);
+                match pollster::block_on(PvsBaker.execute(scene, config, context, &NullReporter)) {
+                    Ok(done) => {
+                        *out = Some(done);
+                        Ok(Status::Done)
+                    }
+                    Err(why) => {
+                        let why = why.to_string();
+                        *error = Some(why.clone());
+                        Err(why)
+                    }
+                }
+            })
+            .map_err(|error| format!("Nebula could not run the bake: {error}"))?;
+        let report = pulsar_nebula::local().run(build);
+        if let Some(why) = failed {
+            return Err(why);
+        }
+        let Some(baked) = baked.filter(|_| report.succeeded()) else {
+            return Err(format!(
+                "Nebula could not run the bake: {:?}",
+                report.outcomes
+            ));
+        };
         Ok(Self {
             world_min: baked.world_min,
             world_max: baked.world_max,

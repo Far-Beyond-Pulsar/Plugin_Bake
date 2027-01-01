@@ -62,6 +62,6 @@ pub use store::Bake;
 pub use unwrap::Layout;
 
 // The Nebula scene types a visibility bake's scene is made of.
-pub use nebula::core::scene::{BakeMesh, MaterialDesc as BakeMaterialDesc};
-pub use nebula::prelude::SceneGeometry;
-pub use nebula::visibility::PvsConfig;
+pub use pulsar_nebula::bakers::core::scene::{BakeMesh, MaterialDesc as BakeMaterialDesc};
+pub use pulsar_nebula::bakers::prelude::SceneGeometry;
+pub use pulsar_nebula::bakers::visibility::PvsConfig;

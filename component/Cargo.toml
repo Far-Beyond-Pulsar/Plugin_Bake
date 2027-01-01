@@ -59,8 +59,8 @@ profiling = { workspace = true, optional = true }
 rayon = { workspace = true, optional = true }
 twox-hash = { workspace = true, features = ["xxhash3_64", "xxhash3_128"], optional = true }
 # The file's bytes.
-bincode = { version = "2", features = ["serde"], optional = true }
-lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode"], optional = true }
+bincode = { workspace = true, features = ["default", "serde"], optional = true }
+lz4_flex = { workspace = true, features = ["std", "safe-encode", "safe-decode"], optional = true }
 bytemuck = { workspace = true, optional = true }
 # What `asset_path_type!` expands to for the editor.
 ui_common = { workspace = true, optional = true }

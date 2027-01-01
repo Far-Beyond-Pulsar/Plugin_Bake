@@ -25,7 +25,7 @@ phases and api crates.
 | `bake_component` | `component/` | The level's `BakedLightingComponent`, its `.bakedlight` file, loading and showing it, and the bake of a level |
 | `bake_editor` | `editor/` | The level editor's Lighting mode, and the assistant's tools |
 | `helio-bake-host` | `host/` | Baking for standalone hosts: a bake's scene from SceneDB rows, the bake installed on a renderer |
-| Nebula | `vendor/nebula/` | A baker (its own Cargo workspace), of which `helio-bake` uses the visibility pass |
+| Nebula | Pulsar-Native `crates/external/nebula` | The bakers; `helio-bake` uses its visibility pass through `pulsar_nebula`, as a GPU job |
 
 ## How it works
 

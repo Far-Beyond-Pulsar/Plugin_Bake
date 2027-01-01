@@ -24,7 +24,7 @@ pub struct BakeConfig {
     /// Bake the potentially visible set: which cells of a grid over the scene
     /// see each other. The meshes' occlusion culling skips what the camera's
     /// cell cannot see.
-    pub pvs: Option<nebula::visibility::PvsConfig>,
+    pub pvs: Option<pulsar_nebula::bakers::visibility::PvsConfig>,
 }
 
 impl BakeConfig {
@@ -57,7 +57,7 @@ impl BakeConfig {
 
     /// Bake visibility with its default settings (builder pattern).
     pub fn with_pvs(mut self) -> Self {
-        self.pvs = Some(nebula::visibility::PvsConfig::default());
+        self.pvs = Some(pulsar_nebula::bakers::visibility::PvsConfig::default());
         self
     }
 }
