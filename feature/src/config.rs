@@ -26,7 +26,7 @@ pub struct BakeConfig {
     /// and the lightmap reaches the lighting as the frame's indirect diffuse.
     /// Only meshes with lightmap UVs (UV1) get a region; a scene with none
     /// bakes no lightmap. Set to `None` to skip (real-time lighting only).
-    pub lightmap: Option<nebula::light::LightmapConfig>,
+    pub lightmap: Option<pulsar_nebula::bakers::light::LightmapConfig>,
 
     /// Bake reflection + irradiance probes at one or more world positions.
     ///
@@ -40,7 +40,7 @@ pub struct BakeConfig {
     /// Bake the potentially visible set (PVS): which cells of a grid over the
     /// scene see each other. The meshes' occlusion culling skips what the
     /// camera's cell cannot see. Set to `None` to skip.
-    pub pvs: Option<nebula::visibility::PvsConfig>,
+    pub pvs: Option<pulsar_nebula::bakers::visibility::PvsConfig>,
 }
 
 /// Probe bake spec: where probes are placed and at what quality.
@@ -54,7 +54,7 @@ pub struct ProbeSpec {
     pub positions: Vec<[f32; 3]>,
 
     /// Quality / resolution settings for probe capture.
-    pub config: nebula::probe::ProbeConfig,
+    pub config: pulsar_nebula::bakers::probe::ProbeConfig,
 }
 
 impl Default for BakeConfig {
@@ -62,7 +62,7 @@ impl Default for BakeConfig {
         Self {
             scene_name: "scene".into(),
             store: None,
-            lightmap: Some(nebula::light::LightmapConfig::default()),
+            lightmap: Some(pulsar_nebula::bakers::light::LightmapConfig::default()),
             probes: None,
             pvs: None,
         }
@@ -77,10 +77,10 @@ impl BakeConfig {
         Self {
             scene_name: scene_name.into(),
             store: None,
-            lightmap: Some(nebula::light::LightmapConfig {
+            lightmap: Some(pulsar_nebula::bakers::light::LightmapConfig {
                 samples_per_texel: 32,
                 denoise: true,
-                ..nebula::light::LightmapConfig::fast()
+                ..pulsar_nebula::bakers::light::LightmapConfig::fast()
             }),
             probes: None,
             pvs: None,
@@ -95,12 +95,12 @@ impl BakeConfig {
         Self {
             scene_name: scene_name.into(),
             store: None,
-            lightmap: Some(nebula::light::LightmapConfig {
+            lightmap: Some(pulsar_nebula::bakers::light::LightmapConfig {
                 resolution: 1024,
                 samples_per_texel: 64,
                 bounce_count: 2,
                 denoise: true,
-                ..nebula::light::LightmapConfig::default()
+                ..pulsar_nebula::bakers::light::LightmapConfig::default()
             }),
             probes: None,
             pvs: None,
@@ -114,12 +114,12 @@ impl BakeConfig {
         Self {
             scene_name: scene_name.into(),
             store: None,
-            lightmap: Some(nebula::light::LightmapConfig::ultra()),
+            lightmap: Some(pulsar_nebula::bakers::light::LightmapConfig::ultra()),
             probes: Some(ProbeSpec {
                 positions: vec![[0.0, 2.0, 0.0]],
-                config: nebula::probe::ProbeConfig::ultra(),
+                config: pulsar_nebula::bakers::probe::ProbeConfig::ultra(),
             }),
-            pvs: Some(nebula::visibility::PvsConfig::default()),
+            pvs: Some(pulsar_nebula::bakers::visibility::PvsConfig::default()),
         }
     }
 
@@ -137,7 +137,7 @@ impl BakeConfig {
 
     /// Enable PVS baking with default settings (builder pattern).
     pub fn with_pvs(mut self) -> Self {
-        self.pvs = Some(nebula::visibility::PvsConfig::default());
+        self.pvs = Some(pulsar_nebula::bakers::visibility::PvsConfig::default());
         self
     }
 }

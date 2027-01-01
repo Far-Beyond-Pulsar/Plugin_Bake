@@ -23,7 +23,7 @@ phases and api crates.
 | `bake_plugin` | `./` (`src/`) | The plugin's root crate: registers the Helio feature |
 | `helio-bake` | `feature/` | Nebula bakes cached by their inputs, and the feature that renders them: the inject node (regions, reflection probes, PVS) and the lightmap's irradiance into the frame's indirect diffuse |
 | `helio-bake-host` | `host/` | Baking for standalone hosts: a bake's scene from SceneDB rows, the bake installed on a renderer |
-| Nebula | `vendor/nebula/` | The baker (its own Cargo workspace; `helio-bake` uses its lightmap, probe and visibility passes) |
+| Nebula | Pulsar-Native `crates/external/nebula` | The bakers; `helio-bake` uses its lightmap, probe and visibility passes through `pulsar_nebula`, one GPU job each |
 
 ## How a bake renders
 

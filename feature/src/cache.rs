@@ -180,7 +180,7 @@ impl<'a> BakeCache<'a> {
 /// The input key of a pass: a stable hash (xxHash3) of the scene it bakes
 /// and the pass's settings, as they serialize.
 pub(crate) fn input_key<S: Serialize>(
-    scene: &nebula::prelude::SceneGeometry,
+    scene: &pulsar_nebula::bakers::prelude::SceneGeometry,
     settings: &S,
 ) -> Result<u64, BakeError> {
     let mut hasher = twox_hash::XxHash3_64::default();
